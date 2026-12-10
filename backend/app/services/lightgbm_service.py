@@ -8,7 +8,7 @@ stock, crypto, or commodity symbol.
 import os
 import pickle
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Dict, Optional, Tuple
 
 import numpy as np
@@ -30,6 +30,12 @@ _model_cache: Dict[str, dict] = {}
 
 SIGNAL_MAP = {0: "SELL", 1: "HOLD", 2: "BUY"}
 SIGNAL_TO_INT = {"SELL": 0, "HOLD": 1, "BUY": 2}
+
+# The regressor predicts the next-session *return*. Models saved before this
+# (no "target" key) predicted the absolute next close, which a tree model cannot
+# extrapolate: once price leaves the training range the forecast is pinned to an
+# old price level. Those models are treated as legacy and retrained.
+REG_TARGET_RETURN = "return"
 
 
 def _build_features(df: pd.DataFrame) -> pd.DataFrame:
@@ -104,8 +110,48 @@ def _build_labels(
         lambda r: 2 if r > buy_threshold else (0 if r < sell_threshold else 1)
         if pd.notna(r) else np.nan
     )
-    reg = c.shift(-forward_days)
+    # Regress the forward return, not the price level, so the model keeps working
+    # when the price moves outside the range it was trained on.
+    reg = fwd_ret
     return clf, reg
+
+
+def is_legacy_model(model: Optional[dict]) -> bool:
+    return bool(model) and model.get("target") != REG_TARGET_RETURN
+
+
+def model_trained_at(model: Optional[dict]) -> Optional[datetime]:
+    if not model:
+        return None
+    trained_at = model.get("trained_at")
+    if isinstance(trained_at, datetime):
+        return trained_at
+    # Older pickles only carry the version string, e.g. "lgbm_AAPL_20260404_1521".
+    parts = str(model.get("version") or "").split("_")
+    try:
+        return datetime.strptime("".join(parts[-2:]), "%Y%m%d%H%M")
+    except ValueError:
+        return None
+
+
+def needs_retrain(model: Optional[dict], max_age_days: int) -> bool:
+    """True when a saved model is legacy or older than max_age_days."""
+    if not model:
+        return False
+    if is_legacy_model(model):
+        return True
+    if max_age_days <= 0:
+        return False
+    trained_at = model_trained_at(model)
+    return trained_at is None or datetime.utcnow() - trained_at > timedelta(days=max_age_days)
+
+
+def predicted_close_from_model(model: dict, features: np.ndarray, current_price: float) -> Optional[float]:
+    """Next close implied by the regressor. None for legacy price-level models."""
+    if is_legacy_model(model):
+        return None
+    predicted_return = float(model["reg"].predict(features)[0])
+    return current_price * (1.0 + predicted_return)
 
 
 def train_lightgbm(symbol: str, df: pd.DataFrame, save_dir: str = "./models") -> Dict:
@@ -177,23 +223,28 @@ def train_lightgbm(symbol: str, df: pd.DataFrame, save_dir: str = "./models") ->
     )
 
     clf_acc = float((clf.predict(X_val) == y_clf_val).mean() * 100)
-    reg_mae = float(np.mean(np.abs(reg.predict(X_val) - y_reg_val)))
+    # MAE in price units on the validation window, so it stays comparable with older runs.
+    sorted_close = df.sort_values("timestamp").reset_index(drop=True)["close"].astype(float)
+    base_close = sorted_close.loc[combined.index[split:]].values
+    reg_mae = float(np.mean(np.abs(reg.predict(X_val) - y_reg_val) * base_close))
 
-    version = f"lgbm_{symbol}_{datetime.utcnow().strftime('%Y%m%d_%H%M')}"
+    trained_at = datetime.utcnow()
+    version = f"lgbm_{symbol}_{trained_at.strftime('%Y%m%d_%H%M')}"
+    entry = {
+        "clf": clf,
+        "reg": reg,
+        "features": list(feat_df.columns),
+        "version": version,
+        "target": REG_TARGET_RETURN,
+        "trained_at": trained_at,
+    }
 
     os.makedirs(save_dir, exist_ok=True)
-    with open(os.path.join(save_dir, f"lgbm_{symbol.lower()}.pkl"), "wb") as f:
-        pickle.dump(
-            {
-                "clf": clf,
-                "reg": reg,
-                "features": list(feat_df.columns),
-                "version": version,
-            },
-            f,
-        )
+    tmp_path = os.path.join(save_dir, f"lgbm_{symbol.lower()}.pkl.tmp")
+    with open(tmp_path, "wb") as f:
+        pickle.dump(entry, f)
+    os.replace(tmp_path, os.path.join(save_dir, f"lgbm_{symbol.lower()}.pkl"))
 
-    entry = {"clf": clf, "reg": reg, "features": list(feat_df.columns), "version": version}
     _model_cache[symbol] = entry
 
     logger.info(f"[LGBM] {symbol} trained — dir_acc={clf_acc:.1f}%, mae={reg_mae:.2f}")
@@ -238,7 +289,6 @@ def predict_lightgbm(symbol: str, df: pd.DataFrame, save_dir: str = "./models") 
         }
 
     clf = model["clf"]
-    reg = model["reg"]
     feature_names = model["features"]
 
     feat_df = _build_features(df)
@@ -264,8 +314,13 @@ def predict_lightgbm(symbol: str, df: pd.DataFrame, save_dir: str = "./models") 
     signal = SIGNAL_MAP[signal_int]
     confidence = signal_probabilities[signal]
 
-    predicted_price = float(reg.predict(latest)[0])
     current_price = float(df["close"].iloc[-1])
+    predicted_price = predicted_close_from_model(model, latest, current_price)
+    legacy = predicted_price is None
+    if legacy:
+        # A legacy price-level regressor cannot be trusted; report no move and let
+        # the caller retrain. The classifier still works on scale-free features.
+        predicted_price = current_price
     change_pct = (predicted_price - current_price) / current_price * 100 if current_price else 0.0
 
     imp = clf.feature_importances_
@@ -287,4 +342,5 @@ def predict_lightgbm(symbol: str, df: pd.DataFrame, save_dir: str = "./models") 
         },
         "top_features": [{"feature": k, "importance": round(float(v), 4)} for k, v in top5],
         "model_version": model["version"],
+        "legacy_model": legacy,
     }

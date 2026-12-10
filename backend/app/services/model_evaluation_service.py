@@ -29,6 +29,7 @@ from app.services.lightgbm_service import (
     _build_labels,
     early_stopping,
     get_lightgbm_model,
+    is_legacy_model,
 )
 
 logger = logging.getLogger(__name__)
@@ -321,7 +322,8 @@ def _evaluate_lightgbm_holdout(df: pd.DataFrame, asset: str) -> tuple[List[StepP
             latest = feat_df[feature_names].replace([np.inf, -np.inf], np.nan).iloc[-1:].values
             latest = np.where(np.isnan(latest), medians, latest)
             latest = np.nan_to_num(latest, nan=0.0, posinf=0.0, neginf=0.0)
-            predicted_close = float(reg.predict(latest)[0])
+            # The regressor predicts the next-session return.
+            predicted_close = current_close * (1.0 + float(reg.predict(latest)[0]))
             steps.append(_step_prediction(date_str, current_close, predicted_close, actual_close))
         except Exception as exc:
             logger.warning(f"[{asset}] LightGBM benchmark step failed on {date_str}: {exc}")
@@ -333,7 +335,7 @@ def _evaluate_lightgbm_holdout(df: pd.DataFrame, asset: str) -> tuple[List[StepP
 
 def _model_from_cache_or_fit(asset: str, train_df: pd.DataFrame) -> Dict:
     cached = get_lightgbm_model(asset, settings.MODEL_SAVE_PATH)
-    if cached is not None:
+    if cached is not None and not is_legacy_model(cached):
         feature_names = list(cached["features"])
         feat_train = _build_features(train_df)[feature_names].replace([np.inf, -np.inf], np.nan)
         clean = feat_train.dropna()
