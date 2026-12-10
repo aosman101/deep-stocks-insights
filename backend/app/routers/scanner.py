@@ -3,6 +3,7 @@ Scanner Router — /api/scanner
   GET  /run             — full market scan (all assets)
   GET  /crypto          — crypto-only scan
   GET  /stocks          — stocks-only scan
+  GET  /etfs            — ETF-only scan (index, bond, gold, real estate)
   POST /train-all       — admin: train LightGBM for all assets
   POST /train/{symbol}  — admin: train LightGBM for one asset
   GET  /assets          — list all available assets (crypto + stocks)
@@ -13,7 +14,8 @@ Scanner Router — /api/scanner
 import logging
 from fastapi import APIRouter, Depends, HTTPException, Query, BackgroundTasks
 
-from app.services.asset_registry import ALL_ASSETS, list_crypto, list_stocks
+from app.services.asset_registry import ALL_ASSETS, assets_of_type, list_crypto, list_etfs, list_stocks
+from app.services.scanner_service import SCAN_ASSET_TYPES
 from app.core.dependencies import get_current_active_user, get_current_admin
 from app.models.user import User
 from app.config import settings
@@ -24,16 +26,17 @@ router = APIRouter(prefix="/api/scanner", tags=["AI Scanner & Insights"])
 
 @router.get("/run")
 async def full_scan(
-    asset_type: str = Query(default="all", description="all | crypto | stocks"),
-    top_n: int = Query(default=40, ge=5, le=40),
+    asset_type: str = Query(default="all", description="all | stocks | etfs | crypto | commodities"),
+    top_n: int = Query(default=60, ge=5, le=60),
+    force_refresh: bool = Query(default=False),
     _: User = Depends(get_current_active_user),
 ):
-    """Run the AI scanner across all configured assets and return ranked signals."""
-    if asset_type not in ("all", "crypto", "stocks"):
-        raise HTTPException(status_code=400, detail="asset_type must be all, crypto, or stocks")
+    """Run the AI scanner across all configured assets and return ranked signals (cached briefly)."""
+    if asset_type not in SCAN_ASSET_TYPES:
+        raise HTTPException(status_code=400, detail=f"asset_type must be one of {', '.join(SCAN_ASSET_TYPES)}")
     try:
         from app.services.scanner_service import run_scanner
-        return await run_scanner(asset_type=asset_type, top_n=top_n)
+        return await run_scanner(asset_type=asset_type, top_n=top_n, max_age_minutes=0 if force_refresh else None)
     except Exception as e:
         logger.error(f"Scanner error: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
@@ -51,6 +54,13 @@ async def stocks_scan(_: User = Depends(get_current_active_user)):
     """Scan stock assets only."""
     from app.services.scanner_service import run_scanner
     return await run_scanner(asset_type="stocks", top_n=20)
+
+
+@router.get("/etfs")
+async def etfs_scan(_: User = Depends(get_current_active_user)):
+    """Scan ETFs only: broad market, small caps, bonds, gold, real estate."""
+    from app.services.scanner_service import run_scanner
+    return await run_scanner(asset_type="etfs", top_n=20)
 
 
 @router.post("/train/{symbol}")
@@ -81,12 +91,9 @@ async def train_all_assets(
     _: User = Depends(get_current_admin),
 ):
     """Admin: queue LightGBM training for all assets in the background."""
-    if asset_type == "crypto":
-        symbols = [a["symbol"] for a in list_crypto()]
-    elif asset_type == "stocks":
-        symbols = [a["symbol"] for a in list_stocks()]
-    else:
-        symbols = list(ALL_ASSETS.keys())
+    if asset_type not in SCAN_ASSET_TYPES:
+        raise HTTPException(status_code=400, detail=f"asset_type must be one of {', '.join(SCAN_ASSET_TYPES)}")
+    symbols = list(assets_of_type(asset_type).keys())
 
     async def train_batch():
         from app.services.market_service import get_historical_data
@@ -133,6 +140,7 @@ def all_assets(_: User = Depends(get_current_active_user)):
     return {
         "crypto": list_crypto(),
         "stocks": list_stocks(),
+        "etfs": list_etfs(),
         "total": len(ALL_ASSETS),
     }
 

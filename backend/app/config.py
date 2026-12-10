@@ -29,6 +29,23 @@ class Settings(BaseSettings):
 
     # Database — default writes to /tmp to avoid network-mount I/O issues on dev
     DATABASE_URL: str = "sqlite:////tmp/deep_stock_insights.db"
+    DB_ECHO: bool = False
+
+    # Machine access for the AI agent. Comma-separated keys, each at least 32
+    # characters (generate with: python -c "import secrets; print(secrets.token_urlsafe(32))").
+    # A key authenticates as a non-admin service account, via the X-API-Key
+    # header or "Authorization: Bearer <key>".
+    AGENT_API_KEYS: str = ""
+    AGENT_SERVICE_EMAIL: str = "ai-agent@service.local"
+    AGENT_SERVICE_USERNAME: str = "ai-agent"
+
+    @property
+    def agent_api_keys(self) -> List[str]:
+        keys = [key.strip() for key in (self.AGENT_API_KEYS or "").split(",") if key.strip()]
+        short = [key for key in keys if len(key) < 32]
+        if short:
+            logger.warning("Ignoring %d AGENT_API_KEYS shorter than 32 characters.", len(short))
+        return [key for key in keys if len(key) >= 32]
 
     # Default admin (created on first startup)
     ADMIN_EMAIL: str = "admin@deepstockinsights.com"

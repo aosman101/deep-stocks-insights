@@ -96,6 +96,29 @@ def seed_admin(db: Session):
     logger.info("  Change the seeded admin password immediately after first login.")
 
 
+def seed_agent_service_user(db: Session):
+    """Create the non-admin account that AGENT_API_KEYS authenticate as."""
+    if not settings.agent_api_keys:
+        return
+    existing = db.query(User).filter(User.email == settings.AGENT_SERVICE_EMAIL).first()
+    if existing:
+        return
+    from secrets import token_urlsafe
+
+    db.add(User(
+        username=settings.AGENT_SERVICE_USERNAME,
+        email=settings.AGENT_SERVICE_EMAIL,
+        # Unusable password: this account only signs in with an API key.
+        hashed_password=hash_password(token_urlsafe(48)),
+        full_name="AI Agent (API key)",
+        institution="Deep Stock Insights",
+        role="user",
+        is_active=True,
+    ))
+    db.commit()
+    logger.info(f"✓ Agent service account created: {settings.AGENT_SERVICE_EMAIL}")
+
+
 def init():
     logger.info("Creating database tables...")
     create_all_tables()
@@ -106,6 +129,7 @@ def init():
     db = SessionLocal()
     try:
         seed_admin(db)
+        seed_agent_service_user(db)
     finally:
         db.close()
 
