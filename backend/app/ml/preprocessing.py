@@ -1,123 +1,139 @@
 """
-Deep Stock Insights - Data Preprocessing Pipeline (v2)
-Preprocessing pipeline:
-  - MinMax scaling to [0, 1]
-  - 60-day sliding window sequences
-  - Multi-output targets: close price + volume
-  - Enhanced feature set: 18 technical indicator features
-  - Train / validation split (80/20, no shuffle — preserves time order)
+Deep Stock Insights - Data Preprocessing Pipeline (v3)
+
+Preprocessing for the N-HiTS and TFT sequence models:
+  - Scale-free features only (returns, ratios, oscillators): no raw price or
+    volume levels, so a model keeps working when the price moves outside the
+    range it was trained on.
+  - Targets are the next session's return and its volume ratio. Callers turn
+    the predicted return into a price with ``current_price * (1 + return)``.
+  - Standard scaling (targets are scaled without centring, so the sign of a
+    scaled return is the sign of the real return).
+  - Sliding-window sequences, 80/20 time-ordered train / validation split.
+
+Schema v2 (and earlier) scaled absolute price levels with a MinMax scaler.
+Those artifacts produced forecasts pinned to old price ranges (for example
+a -30% "next day" move), so they are refused on load and need retraining.
 """
+
+import logging
+import os
+import pickle
+from typing import Optional, Tuple
 
 import numpy as np
 import pandas as pd
-import pickle
-import os
-import logging
-from sklearn.preprocessing import MinMaxScaler
-from typing import Tuple, Optional
+from sklearn.preprocessing import StandardScaler
 
 logger = logging.getLogger(__name__)
 
+SCHEMA_VERSION = 3
 
 FEATURES = ["close", "open", "high", "low", "volume"]
+
 ENHANCED_FEATURES = [
-    # Price
-    "close", "open", "high", "low", "volume",
     # Returns
     "returns_1d", "returns_5d", "returns_10d",
+    # Candle shape
+    "oc_return", "hl_range",
     # Momentum
-    "rsi_14", "stoch_k", "momentum_10", "roc_5",
+    "rsi_14", "stoch_k",
     # Trend
     "macd_hist", "sma_cross", "price_vs_sma20", "price_vs_sma50",
     # Volatility
-    "bb_pct", "atr_norm",
+    "bb_pct", "atr_norm", "realized_vol_20",
     # Volume
     "vol_ratio",
 ]
-TARGETS = ["close", "volume"]          # multi-output matching the report
+
+# Next-session return and volume ratio (volume / 20-day average volume).
+TARGETS = ["target_return", "target_vol_ratio"]
+
+# Rows needed before the slowest indicator (SMA50) is defined. They are left out
+# of training so the model never learns from placeholder values.
+WARMUP_ROWS = 50
 
 
 def _add_technical_features(df: pd.DataFrame) -> pd.DataFrame:
-    """Add derived technical indicator features for the LSTM model."""
+    """Add scale-free technical features and the next-step targets."""
     df = df.copy()
     c = df["close"].astype(float)
+    o = df["open"].astype(float) if "open" in df.columns else c
     h = df["high"].astype(float) if "high" in df.columns else c
     lo = df["low"].astype(float) if "low" in df.columns else c
     v = df["volume"].astype(float) if "volume" in df.columns else pd.Series(1.0, index=df.index)
+    safe_c = c.replace(0, np.nan)
 
-    # Price returns (multiple timeframes)
-    df["returns_1d"] = c.pct_change(1).fillna(0)
-    df["returns_5d"] = c.pct_change(5).fillna(0)
-    df["returns_10d"] = c.pct_change(10).fillna(0)
+    df["returns_1d"] = c.pct_change(1)
+    df["returns_5d"] = c.pct_change(5)
+    df["returns_10d"] = c.pct_change(10)
 
-    # RSI (14)
+    df["oc_return"] = (c - o) / o.replace(0, np.nan)
+    df["hl_range"] = (h - lo) / safe_c
+
     delta = c.diff()
     gain = delta.clip(lower=0).ewm(com=13, min_periods=14).mean()
     loss = (-delta.clip(upper=0)).ewm(com=13, min_periods=14).mean()
     rs = gain / loss.replace(0, np.nan)
-    df["rsi_14"] = (100 - (100 / (1 + rs))).fillna(50) / 100  # normalise to [0, 1]
+    df["rsi_14"] = (100 - (100 / (1 + rs))) / 100
 
-    # Stochastic %K (14, 3)
     low14 = lo.rolling(14).min()
     high14 = h.rolling(14).max()
-    df["stoch_k"] = ((c - low14) / (high14 - low14).replace(0, np.nan)).fillna(0.5)
+    df["stoch_k"] = (c - low14) / (high14 - low14).replace(0, np.nan)
 
-    # Momentum (10-day)
-    df["momentum_10"] = (c / c.shift(10).replace(0, np.nan) - 1).fillna(0)
-
-    # Rate of change (5-day)
-    df["roc_5"] = c.pct_change(5).fillna(0)
-
-    # MACD histogram (normalised)
     ema12 = c.ewm(span=12, adjust=False).mean()
     ema26 = c.ewm(span=26, adjust=False).mean()
     macd = ema12 - ema26
-    signal = macd.ewm(span=9, adjust=False).mean()
-    df["macd_hist"] = ((macd - signal) / c.replace(0, 1)).fillna(0)
+    df["macd_hist"] = (macd - macd.ewm(span=9, adjust=False).mean()) / safe_c
 
-    # SMA crossover signal (SMA20 vs SMA50, normalised)
     sma20 = c.rolling(20).mean()
     sma50 = c.rolling(50).mean()
-    df["sma_cross"] = ((sma20 - sma50) / c.replace(0, 1)).fillna(0)
+    df["sma_cross"] = (sma20 - sma50) / safe_c
+    df["price_vs_sma20"] = (c - sma20) / safe_c
+    df["price_vs_sma50"] = (c - sma50) / safe_c
 
-    # Price position relative to SMAs (normalised distance)
-    df["price_vs_sma20"] = ((c - sma20) / c.replace(0, 1)).fillna(0)
-    df["price_vs_sma50"] = ((c - sma50) / c.replace(0, 1)).fillna(0)
-
-    # Bollinger %B
     std20 = c.rolling(20).std()
-    bb_upper = sma20 + 2 * std20
-    bb_lower = sma20 - 2 * std20
-    df["bb_pct"] = ((c - bb_lower) / (bb_upper - bb_lower).replace(0, np.nan)).fillna(0.5)
+    df["bb_pct"] = (c - (sma20 - 2 * std20)) / (4 * std20).replace(0, np.nan)
 
-    # ATR normalised
     tr = pd.concat([h - lo, (h - c.shift()).abs(), (lo - c.shift()).abs()], axis=1).max(axis=1)
-    atr14 = tr.ewm(com=13, min_periods=14).mean()
-    df["atr_norm"] = (atr14 / c.replace(0, 1)).fillna(0)
+    df["atr_norm"] = tr.ewm(com=13, min_periods=14).mean() / safe_c
+    df["realized_vol_20"] = df["returns_1d"].rolling(20).std()
 
-    # Volume ratio (current / 20-day avg)
-    vol_avg = v.rolling(20).mean().replace(0, 1)
-    df["vol_ratio"] = (v / vol_avg).fillna(1).clip(0, 10)
+    vol_avg = v.rolling(20).mean().replace(0, np.nan)
+    df["vol_ratio"] = (v / vol_avg).clip(0, 10)
 
+    # Targets at row i describe session i relative to session i-1, which is the
+    # last row of the window that ends just before i (see _make_sequences).
+    df["target_return"] = df["returns_1d"]
+    df["target_vol_ratio"] = df["vol_ratio"]
+
+    defaults = {"rsi_14": 0.5, "stoch_k": 0.5, "bb_pct": 0.5, "vol_ratio": 1.0, "target_vol_ratio": 1.0}
+    for column in [*ENHANCED_FEATURES, *TARGETS]:
+        df[column] = (
+            df[column].replace([np.inf, -np.inf], np.nan).fillna(defaults.get(column, 0.0))
+        )
     return df
+
+
+class PreprocessorSchemaError(RuntimeError):
+    """Raised when a saved preprocessor predates the current schema."""
 
 
 class StockPreprocessor:
     """
-    Handles all data preprocessing for the LSTM model.
-    One preprocessor instance per asset because scalers
-    are fit on that asset's training data and must be saved alongside
-    the model weights.
+    Data preprocessing for one (asset, model) pair. The scalers are fitted on
+    that model's training window and saved next to its weights.
     """
 
     def __init__(self, lookback: int = 50, use_enhanced: bool = True):
         self.lookback = lookback
-        self.feature_scaler = MinMaxScaler(feature_range=(0, 1))
-        self.target_scaler = MinMaxScaler(feature_range=(0, 1))
+        self.feature_scaler = StandardScaler()
+        self.target_scaler = StandardScaler(with_mean=False)
         self.fitted = False
-        self.use_enhanced = use_enhanced
-        self.feature_names = ENHANCED_FEATURES if use_enhanced else FEATURES
-        self.target_names = TARGETS
+        self.use_enhanced = True
+        self.feature_names = list(ENHANCED_FEATURES)
+        self.target_names = list(TARGETS)
+        self.schema_version = SCHEMA_VERSION
 
     # ─────────────────────────────────────────────────────────
     #  Fit + Transform
@@ -129,22 +145,20 @@ class StockPreprocessor:
         val_split: float = 0.2,
     ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         """
-        Fit scalers on training data and return (X_train, y_train, X_val, y_val).
-        Sequences are shaped [samples, lookback, n_features].
-        Targets are shaped [samples, n_targets].
+        Fit scalers on the training rows and return (X_train, y_train, X_val, y_val).
+        Sequences are shaped [samples, lookback, n_features]; targets [samples, n_targets].
         """
         df = self._prepare_df(df)
+        if len(df) > WARMUP_ROWS + 2 * self.lookback:
+            df = df.iloc[WARMUP_ROWS:].reset_index(drop=True)
         split_idx = int(len(df) * (1 - val_split))
-
         train_df = df.iloc[:split_idx]
         val_df = df.iloc[split_idx - self.lookback:]   # include lookback overlap for sequences
 
-        # Fit only on train
         features_train = self.feature_scaler.fit_transform(train_df[self.feature_names])
         targets_train = self.target_scaler.fit_transform(train_df[self.target_names])
         self.fitted = True
 
-        # Transform validation
         features_val = self.feature_scaler.transform(val_df[self.feature_names])
         targets_val = self.target_scaler.transform(val_df[self.target_names])
 
@@ -157,51 +171,49 @@ class StockPreprocessor:
         return X_train, y_train, X_val, y_val
 
     def transform(self, df: pd.DataFrame) -> np.ndarray:
-        """
-        Transform raw OHLCV into the most recent inference window.
-        Returns array of shape [1, lookback, n_features].
-        """
+        """Return the most recent inference window, shape [1, lookback, n_features]."""
         if not self.fitted:
             raise RuntimeError("Preprocessor must be fit before transform. Call fit_transform first.")
+
         df = self._prepare_df(df)
         if len(df) < self.lookback:
-            raise ValueError(
-                f"Need at least {self.lookback} rows for inference, got {len(df)}"
-            )
+            raise ValueError(f"Need at least {self.lookback} rows for inference, got {len(df)}")
+
         recent = df[self.feature_names].iloc[-self.lookback:]
         scaled = self.feature_scaler.transform(recent)
         return scaled.reshape(1, self.lookback, len(self.feature_names))
 
     def inverse_transform_targets(self, scaled: np.ndarray) -> np.ndarray:
-        """
-        Convert scaled model outputs back to real-world units.
-        `scaled` has shape [n, n_targets].
-        """
+        """Model outputs → [next return, next volume ratio], shape [n, n_targets]."""
         return self.target_scaler.inverse_transform(scaled)
+
+    def predicted_close(self, scaled: np.ndarray, current_price: float) -> float:
+        """Next close implied by the first row of scaled model output."""
+        predicted_return = float(self.inverse_transform_targets(scaled)[0, 0])
+        return float(current_price) * (1.0 + predicted_return)
+
+    def predicted_volume(self, scaled: np.ndarray, df: pd.DataFrame) -> Optional[float]:
+        """Next volume implied by the predicted volume ratio and the 20-day average."""
+        if "volume" not in df.columns or len(self.target_names) < 2:
+            return None
+        avg_volume = float(pd.to_numeric(df["volume"], errors="coerce").tail(20).mean() or 0.0)
+        if not avg_volume or np.isnan(avg_volume):
+            return None
+        ratio = float(self.inverse_transform_targets(scaled)[0, 1])
+        return max(ratio, 0.0) * avg_volume
 
     # ─────────────────────────────────────────────────────────
     #  Helpers
     # ─────────────────────────────────────────────────────────
 
     def _prepare_df(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Validate, fill missing values, add features, and select required columns."""
+        """Validate, fill missing OHLCV values and add the derived columns."""
         df = df.copy()
-
-        # Fill missing OHLCV with close (safe fallback for crypto which may lack some fields)
         for col in FEATURES:
             if col not in df.columns:
                 df[col] = df["close"] if col != "volume" else 1.0
             df[col] = df[col].ffill().bfill().fillna(0)
-
-        # Add derived technical indicator features if enabled
-        if self.use_enhanced:
-            df = _add_technical_features(df)
-
-        # Final fill for any remaining NaN in feature columns
-        for col in self.feature_names:
-            if col in df.columns:
-                df[col] = df[col].ffill().bfill().fillna(0)
-
+        df = _add_technical_features(df)
         return df.sort_index().reset_index(drop=True)
 
     def _make_sequences(
@@ -209,7 +221,7 @@ class StockPreprocessor:
         features: np.ndarray,
         targets: np.ndarray,
     ) -> Tuple[np.ndarray, np.ndarray]:
-        """Build sliding-window sequences from scaled arrays."""
+        """Window [i - lookback, i) predicts the targets of session i."""
         X, y = [], []
         for i in range(self.lookback, len(features)):
             X.append(features[i - self.lookback: i])
@@ -221,25 +233,35 @@ class StockPreprocessor:
     # ─────────────────────────────────────────────────────────
 
     def save(self, path: str):
-        """Pickle the scaler pair to disk."""
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "wb") as f:
-            pickle.dump({"feature_scaler": self.feature_scaler,
-                         "target_scaler": self.target_scaler,
-                         "lookback": self.lookback,
-                         "fitted": self.fitted,
-                         "use_enhanced": self.use_enhanced,
-                         "feature_names": self.feature_names}, f)
+        """Pickle the scaler pair to disk, atomically."""
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        tmp_path = f"{path}.tmp"
+        with open(tmp_path, "wb") as f:
+            pickle.dump({
+                "schema_version": SCHEMA_VERSION,
+                "feature_scaler": self.feature_scaler,
+                "target_scaler": self.target_scaler,
+                "lookback": self.lookback,
+                "fitted": self.fitted,
+                "feature_names": self.feature_names,
+                "target_names": self.target_names,
+            }, f)
+        os.replace(tmp_path, path)
         logger.info(f"Preprocessor saved → {path}")
 
     def load(self, path: str):
-        """Restore scaler pair from disk."""
+        """Restore the scaler pair. Refuses artifacts from an older schema."""
         with open(path, "rb") as f:
             state = pickle.load(f)
+        if state.get("schema_version") != SCHEMA_VERSION:
+            raise PreprocessorSchemaError(
+                f"{os.path.basename(path)} uses preprocessing schema "
+                f"{state.get('schema_version', 'v2 or older')}; retraining is required."
+            )
         self.feature_scaler = state["feature_scaler"]
         self.target_scaler = state["target_scaler"]
         self.lookback = state["lookback"]
         self.fitted = state["fitted"]
-        self.use_enhanced = state.get("use_enhanced", False)
-        self.feature_names = state.get("feature_names", FEATURES)
+        self.feature_names = state["feature_names"]
+        self.target_names = state["target_names"]
         logger.info(f"Preprocessor loaded ← {path} (features={len(self.feature_names)})")

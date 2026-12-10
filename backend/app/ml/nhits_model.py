@@ -31,14 +31,15 @@ np.random.seed(42)
 def directional_mse_loss(mse_weight: float = 0.8, dir_weight: float = 0.2):
     """
     Hybrid loss = mse_weight × MSE + dir_weight × directional_penalty.
-    The close-price output remains the directional anchor for trading signals.
+
+    The first output is the next-session return, scaled without centring, so its
+    sign is the predicted direction. The penalty is a soft sign mismatch
+    (relu of -y_true * y_pred), which unlike a hard sign comparison has a gradient.
     """
 
     def loss(y_true, y_pred):
         mse = tf.reduce_mean(tf.square(y_true - y_pred))
-        true_dir = tf.sign(y_true[:, 0] - tf.roll(y_true[:, 0], 1, axis=0))
-        pred_dir = tf.sign(y_pred[:, 0] - tf.roll(y_true[:, 0], 1, axis=0))
-        direction_penalty = tf.reduce_mean(tf.cast(true_dir != pred_dir, tf.float32))
+        direction_penalty = tf.reduce_mean(tf.nn.relu(-y_true[:, 0] * y_pred[:, 0]))
         return mse_weight * mse + dir_weight * direction_penalty
 
     loss.__name__ = "directional_mse_loss"
