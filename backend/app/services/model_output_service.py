@@ -25,6 +25,53 @@ MODEL_HORIZONS = {
 }
 
 
+# A forecast whose move is more than this many standard deviations of the asset's
+# recent daily returns (scaled by sqrt(days)) is treated as a model fault, not a
+# signal. Real 1-day moves past ~5 sigma happen, but a model predicting one is far
+# more often stale or broken than prescient.
+PLAUSIBLE_SIGMA = 5.0
+PLAUSIBLE_FLOOR_PCT = 2.0  # never flag moves under 2% x sqrt(days)
+HORIZON_DAYS = {"1d": 1, "3d": 3, "5d": 5, "7d": 7}
+IMPLAUSIBLE_NOTE = "Held: forecast move is implausible for this asset's volatility; the model likely needs retraining."
+
+
+def daily_volatility_pct(df: Any, window: int = 60) -> Optional[float]:
+    """Standard deviation of recent daily close-to-close returns, in percent."""
+    try:
+        returns = df["close"].astype(float).pct_change().dropna().tail(window)
+    except Exception:
+        return None
+    if len(returns) < 10:
+        return None
+    return float(returns.std() * 100)
+
+
+def plausible_move_limit_pct(daily_vol_pct: Optional[float], horizon: str = "1d") -> float:
+    days = HORIZON_DAYS.get(horizon, 1)
+    vol = daily_vol_pct if daily_vol_pct and daily_vol_pct > 0 else PLAUSIBLE_FLOOR_PCT
+    return max(PLAUSIBLE_SIGMA * vol, PLAUSIBLE_FLOOR_PCT) * days ** 0.5
+
+
+def apply_plausibility_guard(item: Dict[str, Any], daily_vol_pct: Optional[float]) -> Dict[str, Any]:
+    """
+    Mark a prediction item ok or implausible. An implausible item keeps its numbers
+    for inspection but its signal is set to HOLD with no strength, so neither the
+    UI nor an automated client acts on it.
+    """
+    change_pct = item.get("predicted_change_pct")
+    limit = plausible_move_limit_pct(daily_vol_pct, item.get("prediction_horizon") or "1d")
+    item["plausible_move_limit_pct"] = round(limit, 2)
+    if change_pct is None or abs(float(change_pct)) <= limit:
+        item["quality"] = "ok"
+        return item
+    item["quality"] = "implausible"
+    item["signal"] = "HOLD"
+    item["signal_strength"] = 0.0
+    item["confidence"] = min(float(item.get("confidence") or 0.0), 10.0)
+    item["notes"] = f"{IMPLAUSIBLE_NOTE} {item.get('notes') or ''}".strip()
+    return item
+
+
 def get_model_label(model_key: str) -> str:
     return MODEL_LABELS.get(model_key, model_key.upper())
 
