@@ -8,16 +8,25 @@ Used by the AI Insights page.
 
 import asyncio
 import logging
+import time
 import numpy as np
 import pandas as pd
 from datetime import datetime
 from typing import Dict, List, Optional
 
-from app.services.asset_registry import ALL_ASSETS, list_crypto, list_stocks
+from app.services.asset_registry import assets_of_type
 from app.services.market_service import get_historical_data
 from app.services.indicators_service import compute_indicators
-from app.services.lightgbm_service import predict_lightgbm
+from app.services.lightgbm_service import ensure_fresh_lightgbm, predict_lightgbm
 from app.config import settings
+
+SCAN_ASSET_TYPES = ("all", "stocks", "etfs", "crypto", "commodities")
+
+# Finished scans, keyed by (asset_type, top_n): {key: (expires_monotonic, result)}.
+_scan_cache: Dict[tuple, tuple] = {}
+# One in-flight scan per key, so concurrent callers share it instead of each
+# fetching ~50 assets from the data providers.
+_scan_inflight: Dict[tuple, "asyncio.Task"] = {}
 
 logger = logging.getLogger(__name__)
 
@@ -197,13 +206,15 @@ async def _scan_single(symbol: str, asset_info: dict) -> Optional[Dict]:
         if df.empty or len(df) < 60:
             return None
 
-        indicators = compute_indicators(df)
+        indicators = await asyncio.to_thread(compute_indicators, df)
         if "error" in indicators:
             return None
 
-        # Run LightGBM (use cached model if available, else skip deep prediction)
-        model_result = predict_lightgbm(symbol, df, settings.MODEL_SAVE_PATH)
-        if model_result.get("status") == "untrained":
+        # LightGBM if a model exists (retrained first when legacy or stale),
+        # otherwise an indicator-only signal.
+        await ensure_fresh_lightgbm(symbol)
+        model_result = await asyncio.to_thread(predict_lightgbm, symbol, df, settings.MODEL_SAVE_PATH)
+        if model_result.get("status") == "untrained" or model_result.get("legacy_model"):
             # Fall back to indicator-only signal
             model_result = {
                 "signal": indicators.get("overall_signal", "HOLD"),
@@ -249,19 +260,41 @@ async def _scan_single(symbol: str, asset_info: dict) -> Optional[Dict]:
 
 
 async def run_scanner(
-    asset_type: str = "all",   # "all" | "crypto" | "stocks"
-    top_n: int = 40,
+    asset_type: str = "all",   # all | stocks | etfs | crypto | commodities
+    top_n: int = 60,
+    max_age_minutes: Optional[int] = None,
 ) -> Dict:
     """
-    Run the full market scanner across configured assets.
-    Returns ranked results split into BUY / HOLD / SELL buckets.
+    Ranked scan across the configured assets, served from a short-lived cache.
+    Concurrent callers for the same scan share one run.
     """
-    if asset_type == "crypto":
-        assets = {k: v for k, v in ALL_ASSETS.items() if v.get("type") in ("crypto", "commodity")}
-    elif asset_type == "stocks":
-        assets = {k: v for k, v in ALL_ASSETS.items() if v.get("type") == "stock"}
-    else:
-        assets = ALL_ASSETS
+    key = (asset_type, top_n)
+    ttl = settings.SCANNER_CACHE_MINUTES * 60 if max_age_minutes is None else max_age_minutes * 60
+    cached = _scan_cache.get(key)
+    if cached and ttl > 0 and time.monotonic() - cached[0] < ttl:
+        return {**cached[1], "cached": True}
+
+    task = _scan_inflight.get(key)
+    if task is None or task.done():
+        task = asyncio.create_task(_run_scanner_uncached(asset_type, top_n))
+        _scan_inflight[key] = task
+    try:
+        result = await asyncio.shield(task)
+    finally:
+        if task.done() and _scan_inflight.get(key) is task:
+            _scan_inflight.pop(key, None)
+    _scan_cache[key] = (time.monotonic(), result)
+    return {**result, "cached": False}
+
+
+def peek_cached_scan(asset_type: str = "all", top_n: int = 60) -> Optional[Dict]:
+    """The last finished scan for this key, however old, without running one."""
+    cached = _scan_cache.get((asset_type, top_n))
+    return {**cached[1], "cached": True} if cached else None
+
+
+async def _run_scanner_uncached(asset_type: str, top_n: int) -> Dict:
+    assets = assets_of_type(asset_type)
 
     # Limit to top_n to avoid hammering APIs
     asset_items = list(assets.items())[:top_n]
@@ -301,6 +334,7 @@ async def run_scanner(
     }
 
     return {
+        "asset_type": asset_type,
         "scanned_at": datetime.utcnow().isoformat(),
         "total_scanned": len(results),
         "summary": {

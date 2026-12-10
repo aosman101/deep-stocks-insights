@@ -14,7 +14,7 @@ CRYPTO_ASSETS = {
     "DOGE":  {"name": "Dogecoin",         "ticker": "DOGE-USD", "coingecko_id": "dogecoin",       "type": "crypto"},
     "AVAX":  {"name": "Avalanche",        "ticker": "AVAX-USD", "coingecko_id": "avalanche-2",    "type": "crypto"},
     "DOT":   {"name": "Polkadot",         "ticker": "DOT-USD",  "coingecko_id": "polkadot",       "type": "crypto"},
-    "MATIC": {"name": "Polygon",          "ticker": "MATIC-USD","coingecko_id": "matic-network",  "type": "crypto"},
+    "POL":   {"name": "Polygon (POL)",    "ticker": "POL28321-USD", "coingecko_id": "polygon-ecosystem-token", "type": "crypto"},
     "LTC":   {"name": "Litecoin",         "ticker": "LTC-USD",  "coingecko_id": "litecoin",       "type": "crypto"},
     "LINK":  {"name": "Chainlink",        "ticker": "LINK-USD", "coingecko_id": "chainlink",      "type": "crypto"},
     "UNI":   {"name": "Uniswap",          "ticker": "UNI-USD",  "coingecko_id": "uniswap",        "type": "crypto"},
@@ -49,11 +49,29 @@ STOCK_ASSETS = {
     "COIN":  {"name": "Coinbase",           "ticker": "COIN",  "sector": "Finance",         "type": "stock"},
     "SHOP":  {"name": "Shopify",            "ticker": "SHOP",  "sector": "Technology",      "type": "stock"},
     "UBER":  {"name": "Uber",               "ticker": "UBER",  "sector": "Transport",       "type": "stock"},
-    "SQ":    {"name": "Block (Square)",     "ticker": "SQ",    "sector": "Finance",         "type": "stock"},
+    "XYZ":   {"name": "Block",              "ticker": "XYZ",   "sector": "Finance",         "type": "stock"},
     "BABA":  {"name": "Alibaba",            "ticker": "BABA",  "sector": "Technology",      "type": "stock"},
 }
 
-ALL_ASSETS = {**CRYPTO_ASSETS, **STOCK_ASSETS}
+# Exchange-traded funds: broad market, bonds, gold and real estate. They give the
+# agent diversified, liquid alternatives to single names (all tradable on Alpaca).
+ETF_ASSETS = {
+    "SPY":   {"name": "S&P 500 ETF",              "ticker": "SPY", "sector": "Broad Market",  "type": "etf"},
+    "QQQ":   {"name": "Nasdaq-100 ETF",           "ticker": "QQQ", "sector": "Broad Market",  "type": "etf"},
+    "IWM":   {"name": "Russell 2000 ETF",         "ticker": "IWM", "sector": "Small Caps",    "type": "etf"},
+    "DIA":   {"name": "Dow Jones ETF",            "ticker": "DIA", "sector": "Broad Market",  "type": "etf"},
+    "TLT":   {"name": "20+ Year Treasury ETF",    "ticker": "TLT", "sector": "Bonds",         "type": "etf"},
+    "GLD":   {"name": "Gold ETF",                 "ticker": "GLD", "sector": "Commodities",   "type": "etf"},
+    "VNQ":   {"name": "Real Estate ETF",          "ticker": "VNQ", "sector": "Real Estate",   "type": "etf"},
+}
+
+ALL_ASSETS = {**CRYPTO_ASSETS, **STOCK_ASSETS, **ETF_ASSETS}
+
+# Renamed or migrated tickers. Old symbols keep working everywhere.
+SYMBOL_ALIASES = {
+    "SQ": "XYZ",       # Block changed its ticker in January 2025
+    "MATIC": "POL",    # Polygon migrated MATIC to POL
+}
 
 # Featured assets that have N-HiTS model support
 NHITS_FEATURED = {
@@ -63,12 +81,19 @@ NHITS_FEATURED = {
     "GOLD", "SILVER", "GAS", "OIL", "DIESEL",
     # Stocks
     "AAPL", "MSFT", "NVDA", "GOOGL", "AMZN", "META", "TSLA",
+    # ETFs (the AI trading agent's default universe includes SPY and QQQ)
+    "SPY", "QQQ",
 }
+
+
+def canonical_symbol(symbol: str) -> str:
+    s = (symbol or "").strip().upper()
+    return SYMBOL_ALIASES.get(s, s)
 
 
 def get_asset(symbol: str) -> dict | None:
     """Return asset metadata for a known symbol, or a generic yfinance entry."""
-    s = symbol.upper()
+    s = canonical_symbol(symbol)
     if s in ALL_ASSETS:
         return ALL_ASSETS[s]
     # Open search fallback — treat as stock ticker via yfinance
@@ -81,19 +106,18 @@ def get_yfinance_ticker(symbol: str) -> str:
 
 
 def is_crypto(symbol: str) -> bool:
-    s = symbol.upper()
-    return ALL_ASSETS.get(s, {}).get("type") == "crypto"
+    return ALL_ASSETS.get(canonical_symbol(symbol), {}).get("type") == "crypto"
 
 
 def has_nhits(symbol: str) -> bool:
-    return symbol.upper() in NHITS_FEATURED
+    return canonical_symbol(symbol) in NHITS_FEATURED
 
 
 TFT_FEATURED = NHITS_FEATURED
 
 
 def has_tft(symbol: str) -> bool:
-    return symbol.upper() in TFT_FEATURED
+    return canonical_symbol(symbol) in TFT_FEATURED
 
 
 # Backward-compatible aliases for existing import paths.
@@ -110,3 +134,24 @@ def list_crypto() -> list:
 
 def list_stocks() -> list:
     return [{"symbol": k, **v} for k, v in STOCK_ASSETS.items()]
+
+
+def list_etfs() -> list:
+    return [{"symbol": k, **v} for k, v in ETF_ASSETS.items()]
+
+
+def assets_of_type(asset_type: str = "all") -> dict:
+    """
+    Registry slice for a scanner filter:
+      all | stocks (single names) | etfs | crypto (crypto + commodities, as before)
+      | commodities
+    """
+    if asset_type == "crypto":
+        return {k: v for k, v in ALL_ASSETS.items() if v.get("type") in ("crypto", "commodity")}
+    if asset_type == "commodities":
+        return {k: v for k, v in ALL_ASSETS.items() if v.get("type") == "commodity"}
+    if asset_type == "stocks":
+        return dict(STOCK_ASSETS)
+    if asset_type == "etfs":
+        return dict(ETF_ASSETS)
+    return dict(ALL_ASSETS)
