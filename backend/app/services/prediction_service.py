@@ -21,15 +21,17 @@ import numpy as np
 import pandas as pd
 
 from app.config import settings
-from app.ml.preprocessing import StockPreprocessor
+from app.ml.preprocessing import PreprocessorSchemaError, StockPreprocessor
 from app.services.asset_registry import has_nhits, has_tft
 from app.services.indicators_service import compute_indicators, ema, line_of_best_fit, sma
 from app.services.market_service import get_historical_data
 from app.services.model_output_service import (
+    apply_plausibility_guard,
     build_model_response,
     build_prediction_item,
     build_risk_summary,
     build_workspace_response,
+    daily_volatility_pct,
     get_model_label,
 )
 from app.services.prediction_record_service import new_prediction_run_id
@@ -50,22 +52,40 @@ ENSEMBLE_BASE_WEIGHTS = {
 }
 
 
-def get_preprocessor(asset: str) -> StockPreprocessor:
+def preprocessor_path(asset: str, model_key: str) -> str:
+    """Each sequence model has its own scalers, so training one never disturbs the other."""
+    return os.path.join(settings.MODEL_SAVE_PATH, f"preprocessor_{model_key.lower()}_{asset.lower()}.pkl")
+
+
+def legacy_preprocessor_path(asset: str) -> str:
+    return os.path.join(settings.MODEL_SAVE_PATH, f"preprocessor_{asset.lower()}.pkl")
+
+
+def get_preprocessor(asset: str, model_key: str = "nhits") -> StockPreprocessor:
     asset = asset.upper()
-    if asset not in _preprocessors:
+    key = f"{asset}:{model_key.lower()}"
+    if key not in _preprocessors:
         proc = StockPreprocessor(lookback=settings.MODEL_LOOKBACK_WINDOW)
-        path = os.path.join(settings.MODEL_SAVE_PATH, f"preprocessor_{asset.lower()}.pkl")
+        proc.load_error = None
+        path = preprocessor_path(asset, model_key)
         if os.path.exists(path):
-            proc.load(path)
-        _preprocessors[asset] = proc
-    return _preprocessors[asset]
+            try:
+                proc.load(path)
+            except PreprocessorSchemaError as exc:
+                proc.load_error = str(exc)
+        elif os.path.exists(legacy_preprocessor_path(asset)):
+            proc.load_error = (
+                "the saved model predates the v3 return-based pipeline and must be retrained"
+            )
+        _preprocessors[key] = proc
+    return _preprocessors[key]
 
 
-def _sequence_input_cache_key(asset: str, df: pd.DataFrame) -> Optional[str]:
+def _sequence_input_cache_key(asset: str, model_key: str, df: pd.DataFrame) -> Optional[str]:
     if df.empty or "timestamp" not in df.columns:
         return None
     latest_ts = pd.to_datetime(df["timestamp"].iloc[-1]).strftime("%Y-%m-%dT%H:%M:%S")
-    return f"{asset.upper()}:{len(df)}:{latest_ts}"
+    return f"{asset.upper()}:{model_key}:{len(df)}:{latest_ts}"
 
 
 def _get_cached_sequence_inputs(cache_key: Optional[str]) -> Optional[np.ndarray]:
@@ -195,8 +215,9 @@ async def warm_prediction_runtime(asset: str, model_keys: Optional[Iterable[str]
 
     if not df_2y.empty:
         try:
-            proc = get_preprocessor(asset)
-            payload["preprocessor_ready"] = bool(proc.fitted)
+            payload["preprocessor_ready"] = any(
+                get_preprocessor(asset, key).fitted for key in ("nhits", "tft")
+            )
             for sequence_key in ("nhits", "tft"):
                 if sequence_key in model_keys and _supports_sequence_model(asset, sequence_key):
                     _, model, _, error = await _ensure_sequence_model_ready(asset, sequence_key, df_2y)
@@ -222,19 +243,20 @@ async def warm_prediction_runtime(asset: str, model_keys: Optional[Iterable[str]
 
 
 async def _ensure_sequence_model_ready(asset: str, model_key: str, df: pd.DataFrame):
-    proc = get_preprocessor(asset)
-    model = _get_sequence_model(asset, model_key, n_features=len(proc.feature_names))
-
-    if not model.is_trained:
-        return None, None, None, (
-            f"{get_model_label(model_key)} is not trained for {asset}. "
-            f"Queue /api/admin/train/{asset}?model_key={model_key} first."
-        )
+    proc = get_preprocessor(asset, model_key)
+    label = get_model_label(model_key)
+    retrain_hint = f"Queue /api/admin/train/{asset}?model_key={model_key}."
 
     if not proc.fitted:
-        return None, None, None, f"Preprocessor for {asset} is not fitted."
+        if getattr(proc, "load_error", None):
+            return None, None, None, f"{label} for {asset} needs retraining: {proc.load_error}. {retrain_hint}"
+        return None, None, None, f"{label} is not trained for {asset}. {retrain_hint}"
 
-    cache_key = _sequence_input_cache_key(asset, df)
+    model = _get_sequence_model(asset, model_key, n_features=len(proc.feature_names))
+    if not model.is_trained:
+        return None, None, None, f"{label} weights for {asset} are missing or do not match. {retrain_hint}"
+
+    cache_key = _sequence_input_cache_key(asset, model_key, df)
     cached_X = _get_cached_sequence_inputs(cache_key)
     if cached_X is not None:
         return proc, model, cached_X, None
@@ -260,6 +282,7 @@ def _scale_sequence_predictions(
     mc_close_upper_1d: float,
     mae_approx: float,
     horizons: list[str],
+    daily_vol_pct: Optional[float] = None,
 ) -> tuple[list[Dict], Dict[str, Dict], Dict[str, float]]:
     delta_1d = predicted_close_1d - current_price
     predictions: list[Dict] = []
@@ -303,6 +326,7 @@ def _scale_sequence_predictions(
             notes=_sequence_model_note(model_key, mc_lower_h, mc_upper_h),
             created_at=datetime.utcnow(),
         )
+        apply_plausibility_guard(item, daily_vol_pct)
         predictions.append(item)
         by_horizon[horizon] = item
 
@@ -353,14 +377,13 @@ async def run_sequence_prediction(
 
     current_price = float(df["close"].iloc[-1])
     scaled_pred = model.predict(X)
-    real_pred = proc.inverse_transform_targets(scaled_pred)
-    predicted_close_1d = float(real_pred[0, 0])
-    predicted_volume = float(real_pred[0, 1]) if real_pred.shape[1] > 1 else None
+    predicted_close_1d = proc.predicted_close(scaled_pred, current_price)
+    predicted_volume = proc.predicted_volume(scaled_pred, df)
 
     mc_mean, mc_lower, mc_upper = model.mc_dropout_predict(X, n_samples=50)
     del mc_mean
-    mc_close_lower_1d = float(proc.inverse_transform_targets(mc_lower)[0, 0])
-    mc_close_upper_1d = float(proc.inverse_transform_targets(mc_upper)[0, 0])
+    mc_close_lower_1d = proc.predicted_close(mc_lower, current_price)
+    mc_close_upper_1d = proc.predicted_close(mc_upper, current_price)
     mae_approx = _compute_mae(df)
 
     predictions, _, uncertainty = _scale_sequence_predictions(
@@ -374,6 +397,7 @@ async def run_sequence_prediction(
         mc_close_upper_1d=mc_close_upper_1d,
         mae_approx=mae_approx,
         horizons=[horizon],
+        daily_vol_pct=daily_volatility_pct(df),
     )
 
     primary = predictions[0]
@@ -432,14 +456,13 @@ async def run_multi_horizon_prediction(
 
     current_price = float(df["close"].iloc[-1])
     scaled_pred = model.predict(X)
-    real_pred = proc.inverse_transform_targets(scaled_pred)
-    predicted_close_1d = float(real_pred[0, 0])
-    predicted_volume = float(real_pred[0, 1]) if real_pred.shape[1] > 1 else None
+    predicted_close_1d = proc.predicted_close(scaled_pred, current_price)
+    predicted_volume = proc.predicted_volume(scaled_pred, df)
 
     mc_mean, mc_lower, mc_upper = model.mc_dropout_predict(X, n_samples=50)
     del mc_mean
-    mc_close_lower_1d = float(proc.inverse_transform_targets(mc_lower)[0, 0])
-    mc_close_upper_1d = float(proc.inverse_transform_targets(mc_upper)[0, 0])
+    mc_close_lower_1d = proc.predicted_close(mc_lower, current_price)
+    mc_close_upper_1d = proc.predicted_close(mc_upper, current_price)
     mae_approx = _compute_mae(df)
 
     predictions, by_horizon, uncertainty = _scale_sequence_predictions(
@@ -453,6 +476,7 @@ async def run_multi_horizon_prediction(
         mc_close_upper_1d=mc_close_upper_1d,
         mae_approx=mae_approx,
         horizons=["1d", "3d", "7d"],
+        daily_vol_pct=daily_volatility_pct(df),
     )
 
     primary = by_horizon["1d"]
@@ -489,13 +513,10 @@ async def run_lightgbm_model_prediction(
             message=f"No data found for {asset}",
         )
 
-    from app.services.lightgbm_service import predict_lightgbm, train_lightgbm
+    from app.services.lightgbm_service import ensure_fresh_lightgbm, predict_lightgbm
 
-    result = predict_lightgbm(asset, df, settings.MODEL_SAVE_PATH)
-    if result.get("status") == "untrained" and auto_train:
-        train_result = train_lightgbm(asset, df, settings.MODEL_SAVE_PATH)
-        if train_result.get("status") == "success":
-            result = predict_lightgbm(asset, df, settings.MODEL_SAVE_PATH)
+    await ensure_fresh_lightgbm(asset, df, train_if_missing=auto_train)
+    result = await asyncio.to_thread(predict_lightgbm, asset, df, settings.MODEL_SAVE_PATH)
 
     current_price = float(df["close"].iloc[-1])
     if result.get("status") != "ok":
@@ -525,6 +546,7 @@ async def run_lightgbm_model_prediction(
         notes="LightGBM next-close forecast with directional class probabilities and feature importance.",
         created_at=datetime.utcnow(),
     )
+    apply_plausibility_guard(prediction, daily_volatility_pct(df))
 
     risk = _build_risk(asset, current_price, prediction.get("signal", "HOLD"), df)
     response = build_model_response(
@@ -789,15 +811,13 @@ async def train_model(
         if df.empty or len(df) < settings.MODEL_LOOKBACK_WINDOW + 50:
             return {"error": f"Insufficient historical data for {asset} ({len(df)} rows)"}
 
-        proc = get_preprocessor(asset)
+        proc = StockPreprocessor(lookback=settings.MODEL_LOOKBACK_WINDOW)
+        proc.load_error = None
         X_train, y_train, X_val, y_val = proc.fit_transform(df)
 
-        os.makedirs(settings.MODEL_SAVE_PATH, exist_ok=True)
-        proc.save(os.path.join(settings.MODEL_SAVE_PATH, f"preprocessor_{asset.lower()}.pkl"))
-        _preprocessors[asset] = proc
-
         model = _get_sequence_model(asset, model_key, n_features=len(proc.feature_names))
-        if model.model is None:
+        if model.model is None or model.n_features != len(proc.feature_names):
+            model.n_features = len(proc.feature_names)
             model.build()
 
         loop = asyncio.get_running_loop()
@@ -805,6 +825,12 @@ async def train_model(
             None,
             lambda: model.train(X_train, y_train, X_val, y_val, epochs=epochs),
         )
+
+        # Save the scalers only once the weights that match them are saved.
+        os.makedirs(settings.MODEL_SAVE_PATH, exist_ok=True)
+        proc.save(preprocessor_path(asset, model_key))
+        _preprocessors[f"{asset}:{model_key}"] = proc
+        _sequence_input_cache.clear()
 
         return {
             "asset": asset,

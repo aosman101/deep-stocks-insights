@@ -151,6 +151,14 @@ class Settings(BaseSettings):
     STARTUP_WARM_DELAY_SECONDS: int = 30
     ANALYTICS_MAX_AGE_MINUTES: int = 60
     WALK_FORWARD_CACHE_TTL_SECONDS: int = 1800
+    # LightGBM models older than this are retrained on their next use (a few seconds each).
+    LIGHTGBM_MAX_MODEL_AGE_DAYS: int = 7
+    # Scheduled sequence-model upkeep: retrain at most this many legacy or stale
+    # N-HiTS/TFT models per run (0 disables). Training is CPU-heavy, so keep it small.
+    SEQUENCE_RETRAIN_PER_RUN: int = 1
+    SEQUENCE_MAX_MODEL_AGE_DAYS: int = 14
+    SEQUENCE_RETRAIN_INTERVAL_HOURS: int = 6
+    SCANNER_CACHE_MINUTES: int = 15
 
     class Config:
         env_file = ".env"

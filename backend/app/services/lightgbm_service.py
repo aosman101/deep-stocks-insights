@@ -344,3 +344,57 @@ def predict_lightgbm(symbol: str, df: pd.DataFrame, save_dir: str = "./models") 
         "model_version": model["version"],
         "legacy_model": legacy,
     }
+
+
+# ─── Freshness ────────────────────────────────────────────────
+
+_train_locks: Dict[str, "asyncio.Lock"] = {}
+MIN_TRAIN_ROWS = 300  # SMA200 warm-up plus enough rows to fit and validate
+
+
+async def ensure_fresh_lightgbm(
+    symbol: str,
+    df: Optional[pd.DataFrame] = None,
+    *,
+    train_if_missing: bool = False,
+) -> Dict:
+    """
+    Retrain the symbol's LightGBM model when it is legacy (price-level target) or
+    older than LIGHTGBM_MAX_MODEL_AGE_DAYS. Training runs in a worker thread and
+    takes a few seconds; one symbol never trains twice at the same time.
+
+    Returns {"status": "fresh" | "retrained" | "untrained" | "error", ...}. Never raises.
+    """
+    import asyncio
+
+    from app.config import settings
+
+    symbol = symbol.upper()
+    max_age = settings.LIGHTGBM_MAX_MODEL_AGE_DAYS
+    model = get_lightgbm_model(symbol, settings.MODEL_SAVE_PATH)
+    if model is None and not train_if_missing:
+        return {"status": "untrained"}
+    if model is not None and not needs_retrain(model, max_age):
+        return {"status": "fresh", "version": model.get("version")}
+
+    lock = _train_locks.setdefault(symbol, asyncio.Lock())
+    async with lock:
+        model = get_lightgbm_model(symbol, settings.MODEL_SAVE_PATH)
+        if model is not None and not needs_retrain(model, max_age):
+            return {"status": "fresh", "version": model.get("version")}
+        try:
+            if df is None or len(df) < MIN_TRAIN_ROWS:
+                from app.services.market_service import get_historical_data
+
+                df = await get_historical_data(symbol, period="2y")
+            if df is None or len(df) < MIN_TRAIN_ROWS:
+                return {"status": "error", "message": f"Not enough history to train {symbol}"}
+            reason = "legacy" if is_legacy_model(model) else ("stale" if model else "missing")
+            result = await asyncio.to_thread(train_lightgbm, symbol, df, settings.MODEL_SAVE_PATH)
+        except Exception as exc:  # a failed refresh must not break the prediction
+            logger.warning(f"[LGBM] Refresh failed for {symbol}: {exc}")
+            return {"status": "error", "message": str(exc)}
+        if result.get("status") != "success":
+            return {"status": "error", "message": result.get("message")}
+        logger.info(f"[LGBM] {symbol} retrained ({reason}) → {result.get('version')}")
+        return {"status": "retrained", "reason": reason, "version": result.get("version")}

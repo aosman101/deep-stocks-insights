@@ -246,9 +246,10 @@ def _recent_window(df: pd.DataFrame) -> tuple[int, int]:
 
 
 def _has_saved_nhits_artifacts(asset: str) -> bool:
+    from app.services.prediction_service import preprocessor_path
+
     weights_path = os.path.join(settings.MODEL_SAVE_PATH, f"nhits_{asset.lower()}.weights.h5")
-    proc_path = os.path.join(settings.MODEL_SAVE_PATH, f"preprocessor_{asset.lower()}.pkl")
-    return os.path.exists(weights_path) and os.path.exists(proc_path)
+    return os.path.exists(weights_path) and os.path.exists(preprocessor_path(asset, "nhits"))
 
 
 def _evaluate_saved_nhits(df: pd.DataFrame, asset: str) -> tuple[List[StepPrediction], Optional[str]]:
@@ -263,9 +264,9 @@ def _evaluate_saved_nhits(df: pd.DataFrame, asset: str) -> tuple[List[StepPredic
     except Exception as exc:
         return [], f"N-HiTS unavailable: {exc}"
 
-    proc = get_preprocessor(asset)
+    proc = get_preprocessor(asset, "nhits")
     if not proc.fitted:
-        return [], f"Preprocessor for {asset} is not fitted."
+        return [], getattr(proc, "load_error", None) or f"Preprocessor for {asset} is not fitted."
 
     model = get_model(asset, n_features=len(proc.feature_names))
     if not model.is_trained:
@@ -283,8 +284,8 @@ def _evaluate_saved_nhits(df: pd.DataFrame, asset: str) -> tuple[List[StepPredic
         try:
             X_inf = proc.transform(step_df)
             scaled_pred = model.predict(X_inf)
-            real_pred = proc.inverse_transform_targets(scaled_pred)
-            steps.append(_step_prediction(date_str, current_close, float(real_pred[0, 0]), actual_close))
+            predicted_close = proc.predicted_close(scaled_pred, current_close)
+            steps.append(_step_prediction(date_str, current_close, predicted_close, actual_close))
         except Exception as exc:
             failure_reason = failure_reason or str(exc)
             logger.warning(f"[{asset}] Saved N-HiTS benchmark step failed on {date_str}: {exc}")
