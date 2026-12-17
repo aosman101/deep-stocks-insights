@@ -122,10 +122,10 @@ def _metrics_from_steps(key: str, label: str, steps: List[StepPrediction], note:
 
 
 def _pick_latest_summary(methods: Dict[str, Dict]) -> Tuple[str, Dict]:
-    preferred_order = ["ensemble", "nhits", "lightgbm"]
+    preferred_order = [key for key in ("ensemble", "nhits", "lightgbm") if key in methods]
     available = [methods[key] for key in preferred_order if methods[key]["status"] == "ok"]
     if not available:
-        return "ensemble", methods["ensemble"]
+        return preferred_order[0], methods[preferred_order[0]]
 
     def sort_key(entry: Dict) -> Tuple[float, float]:
         da = entry.get("directional_accuracy")
@@ -382,9 +382,13 @@ def evaluate_model_stack(df: pd.DataFrame, asset: str, period: str = "1y") -> Di
 
     note = (
         f"Holdout over the last {test_window} finished sessions. LightGBM is refitted on "
-        f"earlier data only. N-HiTS uses the saved model, whose training was tuned on "
-        f"recent sessions, so its score is slightly flattering."
+        f"earlier data only."
     )
+    if has_nhits(asset):
+        note += (
+            " N-HiTS uses the saved model, whose training was tuned on recent sessions, "
+            "so its score is slightly flattering."
+        )
 
     methods = {
         "nhits": _metrics_from_steps("nhits", "N-HiTS", nhits_steps, note),
@@ -398,6 +402,10 @@ def evaluate_model_stack(df: pd.DataFrame, asset: str, period: str = "1y") -> Di
         methods["lightgbm"]["reason"] = lightgbm_reason
     if methods["ensemble"]["status"] != "ok" and not methods["ensemble"]["reason"]:
         methods["ensemble"]["reason"] = "Ensemble requires valid N-HiTS and LightGBM predictions on the same dates."
+
+    if not has_nhits(asset):
+        # Without N-HiTS there is nothing to blend, so LightGBM stands alone.
+        methods = {"lightgbm": methods["lightgbm"]}
 
     leaderboard = [
         {

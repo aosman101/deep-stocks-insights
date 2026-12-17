@@ -7,7 +7,6 @@
 <p>
   <img src="https://img.shields.io/badge/Python-3.13-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python" />
   <img src="https://img.shields.io/badge/FastAPI-0.168-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI" />
-  <img src="https://img.shields.io/badge/TensorFlow-2.22-FF6F00?style=for-the-badge&logo=tensorflow&logoColor=white" alt="TensorFlow" />
   <img src="https://img.shields.io/badge/LightGBM-4.7-02569B?style=for-the-badge&logo=microsoft&logoColor=white" alt="LightGBM" />
 </p>
 <p>
@@ -34,8 +33,10 @@
 
 Deep Stock Insights brings live market data, technical analysis and machine-learning forecasts into one dashboard. It is built around three ideas:
 
-- **Forecast with more than one model.** N-HiTS and a Temporal Fusion Transformer handle sequence forecasting. LightGBM gives a fast directional signal for any ticker. Statistical baselines such as Monte Carlo simulation sit alongside them for comparison.
-- **Be honest about uncertainty.** Predictions include 90% price ranges built from recent volatility and MC-dropout, plausibility and volatility checks, and freshness rules that trigger retraining when a model goes stale.
+- **Forecast what can be forecast.** The main model predicts how far a price could move, which past movement really does help to predict. Direction is shown separately as an experiment, because in testing it was right about half the time.
+- **More than markets.** World & Geopolitics tracks tension and headlines. Online Income covers Shopify, dropshipping, YouTube and other ways to earn, with sources and calculators.
+- **Built for people and AI agents.** Every section is also an API that an agent can read with a key.
+- **Be honest about uncertainty.** Forecasts come with 50% and 90% price ranges, and the site shows how often real prices stayed inside them.
 - **Score every prediction afterwards.** A background job compares each forecast with the actual closing price once its horizon has passed, so the site shows how accurate each model has really been.
 
 > [!WARNING]
@@ -50,7 +51,7 @@ Deep Stock Insights brings live market data, technical analysis and machine-lear
 <td width="50%" valign="top">
 
 ### 🔮 Predictions
-- N-HiTS and TFT deep forecasts with 1, 3 and 7-day horizons
+- Expected move, price ranges and odds of a large move over 1, 3 and 7 days
 - LightGBM BUY / HOLD / SELL signals for any symbol
 - Monte Carlo price cones and statistical estimates
 - Walk-forward accuracy and simple backtests (Sharpe, max drawdown)
@@ -108,14 +109,7 @@ Deep Stock Insights brings live market data, technical analysis and machine-lear
 
 ### Supported assets
 
-| Class | Deep-model coverage (N-HiTS + TFT) |
-|---|---|
-| ₿ **Crypto** | BTC, ETH, SOL, XRP, BNB, ADA, DOGE, AVAX |
-| 🪙 **Commodities** | Gold, Silver, Gasoline (GAS), Oil, Diesel |
-| 🏢 **Stocks** | AAPL, MSFT, NVDA, GOOGL, AMZN, META, TSLA |
-| 🧺 **ETFs** | SPY, QQQ |
-
-Any other ticker that yFinance recognises still gets market data, indicators and LightGBM signals.
+50 crypto, commodity, stock and ETF symbols are built in. Any other ticker that yFinance recognises also gets market data, indicators, expected moves and LightGBM signals.
 
 ---
 
@@ -130,7 +124,7 @@ flowchart LR
 
     subgraph Backend
         B --> S[Services<br/>market · indicators · risk · scanner · agent]
-        S --> M[ML models<br/>N-HiTS · TFT · LightGBM]
+        S --> M[ML models<br/>Volatility · LightGBM]
         B --> W[Inference workers]
         B --> J[APScheduler jobs<br/>quotes · verification · retraining]
     end
@@ -175,21 +169,29 @@ deep-stock-insights/
 
 | Model | Type | What it does |
 |---|---|---|
-| **N-HiTS** | Deep learning (TensorFlow) | Pools the price history at several resolutions and uses residual blocks to forecast. Trained with a hybrid MSE and direction loss. |
-| **TFT** | Deep learning (TensorFlow) | A compact Temporal Fusion Transformer with variable gating, self-attention and gated residual blocks. |
+| **Pooled volatility (HExp)** | Regression shared by all assets | Predicts the size of the next 1, 3 and 7-day move from open, high, low and close prices. Refits weekly in seconds. |
 | **LightGBM** | Gradient boosting | A classifier for BUY/HOLD/SELL plus a regressor for next-session return. Works for any symbol and powers the scanner. |
 | **Statistical** | Monte Carlo / baselines | Simulated price paths and estimated ranges, used for comparison. |
+| **N-HiTS and TFT** (optional) | Deep learning (TensorFlow) | Price models, off by default: they are slow to train and did not beat "no change" in testing. Install `requirements-deep.txt` and set `DEEP_MODELS_ENABLED=true` to use them. |
+
+The volatility model follows Bollerslev, Hood, Huss and Pedersen, ["Risk Everywhere"](https://econpapers.repec.org/RePEc:oup:rfinst:v:31:y:2018:i:7:p:2729-2773.) (2018). Walk-forward test on 49 assets, December 2023 to December 2026, each forecast using only earlier prices:
+
+| Horizon | Forecast error against the previous method (QLIKE) | Closes inside the 90% range |
+|---|---|---|
+| 1 day | 17.5% lower | 90.2% |
+| 3 days | 24.2% lower | 90.0% |
+| 7 days | 24.2% lower | 90.2% |
 
 <details>
 <summary><b>How a prediction is made and checked</b></summary>
 
 1. **Fetch.** Historical OHLCV data comes from yFinance or CoinGecko and is cached in memory for five minutes.
 2. **Engineer.** Technical indicators are computed and features are scaled over a 50-step lookback window.
-3. **Infer.** Inference workers run each model once per refresh and the ensemble reuses the results. The 90% range combines recent volatility with MC-dropout.
+3. **Infer.** Inference workers run each model once per refresh. Price ranges come from the volatility model.
 4. **Guard.** Plausibility checks compare the forecast with recent volatility and flag outliers.
 5. **Record.** The prediction is stored with its provenance: model version, inputs and timestamp.
 6. **Verify.** Every 6 hours a job fills in the real close once the target session has finished (Friday's 1-day stock forecast is scored on Monday), and updates error and directional accuracy. Repeated automatic forecasts from past days are trimmed to the last one per day.
-7. **Refresh.** Models older than their freshness limit (14 days for sequence models, 7 for LightGBM) are retrained in the background.
+7. **Refresh.** The volatility model refits weekly, and LightGBM models older than 7 days are retrained on their next use.
 
 </details>
 
@@ -259,7 +261,7 @@ Models are not trained when the app is first installed. Sign in as admin and sta
 curl -X POST http://localhost:8000/api/admin/train/BTC \
   -H "Authorization: Bearer <admin-token>" \
   -H "Content-Type: application/json" \
-  -d '{"model_key": "nhits"}'   # or "tft" / "lightgbm"
+  -d '{"model_key": "lightgbm"}'
 ```
 
 Training runs in the background. Track it at `/api/admin/training-jobs`. To train LightGBM for every scanner asset at once, use `POST /api/scanner/train-all`.
@@ -280,6 +282,7 @@ All settings are read from `backend/.env`. See [`backend/.env.example`](backend/
 | `AGENT_API_KEYS` | | Comma-separated keys, each at least 32 characters, for machine clients (sent as `X-API-Key`) |
 | `ALLOWED_ORIGINS` | | CORS origins, comma-separated |
 | `PREDICTION_PRIORITY_ASSETS` | | Assets refreshed in the background (default `BTC,SOL,AAPL,GOLD`) |
+| `DEEP_MODELS_ENABLED` | | Turns on the optional N-HiTS and TFT models (default `false`) |
 | `MODEL_RETRAIN_ON_STARTUP` | | Retrain the deep models when the app starts (default `false`) |
 | `RATE_LIMIT_DEFAULT` | | API requests allowed per visitor (default `240/minute`) |
 | `TRUSTED_CLIENT_IP_HEADER` | | Header with the visitor's address when behind a proxy, such as `CF-Connecting-IP` |
@@ -321,7 +324,10 @@ The full interactive reference is at **`/docs`** (Swagger) once the backend is r
 |---|---|
 | `/api/auth` | Login, registration, profile and password change |
 | `/api/market` | Quotes, history, indicators, risk levels and position sizing |
-| `/api/predictions` | N-HiTS and TFT forecasts, multi-horizon views, history and performance |
+| `/api/volatility` | Expected move, price ranges and odds for one asset, or several ranked |
+| `/api/geopolitics` | Geopolitical risk index and world headlines by topic |
+| `/api/business` | Online-income guides, and store, service and YouTube calculators |
+| `/api/predictions` | Direction forecasts, history and performance |
 | `/api/analytics` | Statistical estimates, Monte Carlo, model comparison, accuracy and backtests |
 | `/api/scanner` | AI scanner, LightGBM training and per-symbol predictions |
 | `/api/agent` | Paper-trading sessions, trades, decisions, stats and equity curves |
@@ -351,14 +357,14 @@ The suite covers configuration, preprocessing, the models, price ranges, forecas
 
 <p align="center">
   <a href="https://skillicons.dev">
-    <img src="https://skillicons.dev/icons?i=python,fastapi,tensorflow,sklearn,react,vite,tailwind,postgres,sqlite,docker,nginx&theme=dark" alt="Tech stack icons" />
+    <img src="https://skillicons.dev/icons?i=python,fastapi,sklearn,react,vite,tailwind,postgres,sqlite,docker,nginx&theme=dark" alt="Tech stack icons" />
   </a>
 </p>
 
 | Layer | Technologies |
 |---|---|
 | **Backend** | FastAPI, SQLAlchemy, Alembic, Pydantic, APScheduler, SlowAPI |
-| **ML** | TensorFlow / Keras, LightGBM, scikit-learn, NumPy, pandas, SciPy |
+| **ML** | LightGBM, scikit-learn, NumPy, pandas, SciPy |
 | **Frontend** | React 18, React Router, Vite, Tailwind CSS, Recharts, Lucide icons |
 | **Data** | yFinance, CoinGecko, FRED, Finnhub, Twelve Data, GoldAPI |
 | **Infra** | Docker Compose, PostgreSQL 16, Nginx |
