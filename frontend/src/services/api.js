@@ -90,6 +90,12 @@ export const volatilityApi = {
   rank:           (assets)          => cachedGet('/api/volatility', { params: { assets: assets.join(',') }, timeout: LONG_TIMEOUT }),
 }
 
+export const directionApi = {
+  get:            (asset)           => cachedGet(`/api/direction/${asset}`, { timeout: LONG_TIMEOUT }),
+  getChecks:      ()                => cachedGet('/api/direction/checks'),
+  runChecks:      ()                => api.post('/api/direction/checks/run'),
+}
+
 export const businessApi = {
   getGuides:      ()                => cachedGet('/api/business/guides'),
   calculate:      (kind, values)    => api.get(`/api/business/calculate/${kind}`, { params: values }),

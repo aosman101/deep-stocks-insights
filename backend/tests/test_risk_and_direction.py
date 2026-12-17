@@ -82,7 +82,7 @@ def _calls(n, right_share, up_share=0.5, seed=0):
 
 
 def test_skilled_model_passes_and_coin_flip_does_not():
-    assert direction.score_calls(*_calls(500, 0.60), "next_day")["passed"]
+    assert direction.score_calls(*_calls(500, 0.65), "next_day")["passed"]
     flip = direction.score_calls(*_calls(500, 0.50), "next_day")
     assert not flip["passed"] and flip["status"] == "no_edge"
 

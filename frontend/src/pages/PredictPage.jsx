@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { adminApi, analyticsApi, marketApi, predictionsApi, scannerApi, volatilityApi } from '../services/api'
+import { adminApi, analyticsApi, directionApi, marketApi, predictionsApi, scannerApi, volatilityApi } from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import AssetSelector from '../components/ui/AssetSelector'
 import SignalBadge from '../components/ui/SignalBadge'
@@ -8,6 +8,8 @@ import StatCard from '../components/ui/StatCard'
 import LoadingSpinner from '../components/ui/LoadingSpinner'
 import MonteCarloCone from '../components/charts/MonteCarloCone'
 import MoveForecast, { formatPrice } from '../components/predict/MoveForecast'
+import RiskPlanner from '../components/predict/RiskPlanner'
+import DirectionChecks from '../components/predict/DirectionChecks'
 import { DEFAULT_PREDICT_ASSET, getDefaultModelKeys } from '../lib/predictConfig'
 import {
   Activity,
@@ -277,6 +279,8 @@ export default function PredictPage() {
   const [mcData, setMcData] = useState(null)
   const [histData, setHistData] = useState([])
   const [move, setMove] = useState({ data: null, error: '' })
+  const [direction, setDirection] = useState({ data: null, error: '' })
+  const [showUnproven, setShowUnproven] = useState(false)
   const [notice, setNotice] = useState('')
   const latestRequest = useRef(0)
 
@@ -328,6 +332,11 @@ export default function PredictPage() {
       ifCurrent((error) => setMove({ data: null, error: getErrorMessage(error, '') })),
     )
 
+    directionApi.get(symbol).then(
+      ifCurrent((res) => setDirection({ data: res.data, error: '' })),
+      ifCurrent((error) => setDirection({ data: null, error: getErrorMessage(error, 'The direction checks are unavailable right now.') })),
+    )
+
     await predictionsApi.getWorkspace(symbol, force).then(
       ifCurrent((res) => setWorkspace(res.data)),
       ifCurrent((error) => {
@@ -344,6 +353,8 @@ export default function PredictPage() {
     setMcData(null)
     setHistData([])
     setMove({ data: null, error: '' })
+    setDirection({ data: null, error: '' })
+    setShowUnproven(false)
     setNotice('')
     fetchPredictions(asset)
     return () => { latestRequest.current += 1 }
@@ -376,6 +387,8 @@ export default function PredictPage() {
   const ActiveModelIcon = activeModelMeta.icon
   const currentPrice = quote?.price ?? activePrediction?.current_price ?? workspace?.current_price
   const isUp = activePrediction?.predicted_change_pct >= 0
+  // The next-day guess shows only once it has passed its test, or when asked for.
+  const showGuess = Boolean(direction.data?.next_day?.check?.passed) || showUnproven
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -419,14 +432,23 @@ export default function PredictPage() {
 
       <MoveForecast data={move.data} error={move.error} loading={loading || !move.error} />
 
-      <div>
-        <h2 className="text-lg font-semibold text-white">Which way? An experimental guess</h2>
-        <p className="mt-1 text-sm text-gray-400">
-          In testing, this was right 50.6% of the time, no better than always guessing &quot;up&quot;. Do not trade on it.
-        </p>
-      </div>
+      {move.data && <RiskPlanner data={move.data} />}
 
-      <div className={`grid gap-4 ${
+      <DirectionChecks data={direction.data} error={direction.error} />
+
+      {!showGuess && direction.data && (
+        <button type="button" className="btn-ghost" onClick={() => setShowUnproven(true)}>
+          Show the next-day guess anyway
+        </button>
+      )}
+
+      {showGuess && !direction.data?.next_day?.check?.passed && (
+        <p className="text-sm text-yellow-300">
+          This guess has not beaten plain guessing for {asset}. It is shown because you asked; do not trade on it.
+        </p>
+      )}
+
+      {showGuess && <div className={`grid gap-4 ${
         availableModels.length >= 4 ? 'sm:grid-cols-2 xl:grid-cols-4' : availableModels.length === 3 ? 'lg:grid-cols-3' : availableModels.length === 2 ? 'lg:grid-cols-2' : 'grid-cols-1'
       }`}>
         {availableModels.map((model) => (
@@ -438,7 +460,7 @@ export default function PredictPage() {
             onSelect={() => setActiveModel(model.model_key)}
           />
         ))}
-      </div>
+      </div>}
 
       {notice && (
         <div className="flex items-start gap-2 rounded-lg border border-accent-blue/30 bg-accent-blue/10 px-4 py-3 text-sm text-gray-200">
@@ -460,7 +482,7 @@ export default function PredictPage() {
         </div>
       )}
 
-      {!loading && activePayload?.status === 'ok' && activePrediction && (
+      {showGuess && !loading && activePayload?.status === 'ok' && activePrediction && (
         <>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             <StatCard
@@ -507,8 +529,8 @@ export default function PredictPage() {
             </div>
           )}
 
-          {(activePayload.risk || (activePayload.uncertainty && !move.data)) && (
-            <div className={`grid gap-4 ${move.data ? '' : 'lg:grid-cols-[1.25fr_0.75fr]'}`}>
+          {!move.data && (activePayload.risk || activePayload.uncertainty) && (
+            <div className="grid gap-4 lg:grid-cols-[1.25fr_0.75fr]">
               {activePayload.risk && (
                 <div className="card space-y-3">
                   <div>
@@ -530,7 +552,7 @@ export default function PredictPage() {
                 </div>
               )}
 
-              {activePayload.uncertainty && !move.data && (
+              {activePayload.uncertainty && (
                 <div className="card">
                   <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
                     <Sparkles className="h-4 w-4 text-accent-blue" />
@@ -588,39 +610,40 @@ export default function PredictPage() {
             </div>
           )}
 
-          {mcData?.projection && (
-            <div className="card space-y-3">
-              <div>
-                <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
-                  <TrendingUp className="h-4 w-4 text-accent-blue" />
-                  Monte Carlo Simulation
-                </h2>
-                <p className="mt-1 text-xs text-gray-500">
-                  {mcData.n_simulations} simulated price paths over the next {mcData.horizon_days} days, based on this asset’s past returns. No model is involved.
-                </p>
-              </div>
-              <MonteCarloCone historicalData={histData} projectionData={mcData.projection} height={280} />
-              {mcData.final_price_stats && (
-                <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
-                  {[
-                    { label: 'Mean', value: mcData.final_price_stats.mean },
-                    { label: 'Median', value: mcData.final_price_stats.median },
-                    { label: 'P5 (bear)', value: mcData.final_price_stats.p5 },
-                    { label: 'P95 (bull)', value: mcData.final_price_stats.p95 },
-                  ].map(({ label, value }) => (
-                    <div key={label} className="rounded-lg bg-surface-hover px-3 py-2 text-center">
-                      <p className="text-gray-500">{label}</p>
-                      <p className="font-mono text-sm font-bold text-white">{formatPrice(value)}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
         </>
       )}
 
-      {!loading && activePayload && activePayload.status !== 'ok' && (
+      {mcData?.projection && (
+        <div className="card space-y-3">
+          <div>
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
+              <TrendingUp className="h-4 w-4 text-accent-blue" />
+              Monte Carlo Simulation
+            </h2>
+            <p className="mt-1 text-xs text-gray-500">
+              {mcData.n_simulations} simulated price paths over the next {mcData.horizon_days} days, based on this asset’s past returns. No model is involved.
+            </p>
+          </div>
+          <MonteCarloCone historicalData={histData} projectionData={mcData.projection} height={280} />
+          {mcData.final_price_stats && (
+            <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+              {[
+                { label: 'Mean', value: mcData.final_price_stats.mean },
+                { label: 'Median', value: mcData.final_price_stats.median },
+                { label: 'P5 (bear)', value: mcData.final_price_stats.p5 },
+                { label: 'P95 (bull)', value: mcData.final_price_stats.p95 },
+              ].map(({ label, value }) => (
+                <div key={label} className="rounded-lg bg-surface-hover px-3 py-2 text-center">
+                  <p className="text-gray-500">{label}</p>
+                  <p className="font-mono text-sm font-bold text-white">{formatPrice(value)}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {showGuess && !loading && activePayload && activePayload.status !== 'ok' && (
         <EmptyModelState
           icon={ActiveModelIcon}
           title={`${activeModelMeta.label} is unavailable for ${asset}`}
