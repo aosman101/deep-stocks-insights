@@ -9,6 +9,7 @@ API Groups:
   /api/admin       — Admin-only (user management, model training)
   /api/market      — Live quotes, historical data, indicators, risk levels
   /api/volatility  — How far prices could move (pooled volatility model)
+  /api/direction   — Direction calls, shown only where they beat guessing on unseen prices
   /api/predictions — Direction forecasts
   /api/geopolitics — Risk index and world headlines
   /api/business    — Online-income guides and calculators
@@ -139,6 +140,15 @@ async def lifespan(app: FastAPI):
         id="volatility_refit",
         next_run_time=datetime.now() + timedelta(minutes=10),
     )
+    # Weekly test of the direction models; checks twice a day whether a week has passed.
+    from app.services.direction_service import run_checks
+    scheduler.add_job(
+        run_checks,
+        "interval",
+        hours=12,
+        id="direction_checks",
+        next_run_time=datetime.now() + timedelta(minutes=20),
+    )
     if settings.DEEP_MODELS_ENABLED and settings.SEQUENCE_RETRAIN_PER_RUN > 0:
         scheduler.add_job(
             retrain_stale_sequence_models,
@@ -224,7 +234,7 @@ async def add_request_id(request: Request, call_next):
 
 from app.routers import (
     admin, agent, analytics, auth, business, finnhub, geopolitics, macro, market, predictions, scanner,
-    twelvedata, volatility, ws,
+    twelvedata, volatility, direction, ws,
 )
 from app.services.asset_registry import NHITS_FEATURED, TFT_FEATURED
 
@@ -234,6 +244,7 @@ app.include_router(market.router)
 app.include_router(predictions.router)
 app.include_router(analytics.router)
 app.include_router(volatility.router)
+app.include_router(direction.router)
 app.include_router(macro.router)
 app.include_router(geopolitics.router)
 app.include_router(business.router)

@@ -41,6 +41,9 @@ DEFAULT_MODEL = Path(__file__).resolve().parent.parent / "ml" / "volatility_mode
 
 SPANS = (1, 5, 25, 125)      # centre of mass of each average, in sessions
 FEATURES = [*(f"avg_{span}" for span in SPANS), "long_run", "returns", "fall_1", "fall_5", "move_1", "crypto"]
+# Stop distances: past forecasts' "q" quantile of move size. The close lands beyond
+# one side about (1 - q) / 2 of the time, assuming rises and falls are equally likely.
+STOPS = (("tight", "Tight", 0.50), ("normal", "Normal", 0.90), ("wide", "Wide", 0.98))
 QUANTILE_GRID = np.array([*np.round(np.arange(0.01, 1.0, 0.01), 2), 0.995, 0.999])
 
 _model: Optional[dict] = None
@@ -272,12 +275,24 @@ def forecast(asset: str, df: pd.DataFrame, current_price: Optional[float] = None
             "chance_of_move_over": {
                 str(size): round(_chance_beyond(part, np.log1p(size / 100) / sigma) * 100, 1) for size in (2, 5, 10)
             },
+            "stops": [
+                {
+                    "name": name,
+                    "label": label,
+                    "distance_pct": round(float(np.expm1(sigma * _quantile(part, share)) * 100), 3),
+                    "long_stop": float(price * np.exp(-sigma * _quantile(part, share))),
+                    "short_stop": float(price * np.exp(sigma * _quantile(part, share))),
+                    "close_beyond_pct": round((1 - share) / 2 * 100, 1),
+                }
+                for name, label, share in STOPS
+            ],
         })
 
     past = sigma_path(daily, crypto, "1d", model).dropna().tail(365 if crypto else 252)
     one_day = get_model()["horizons"]["1d"]["mean_ratio"]
     percentile = float((past <= past.iloc[-1]).mean() * 100)
     usual = float(np.expm1(past.median() * one_day) * 100)
+    versus_usual = round(horizons[0]["expected_move_pct"] / usual, 2) if usual else None
     return {
         "asset": asset,
         "name": get_asset(asset).get("name", asset),
@@ -287,7 +302,8 @@ def forecast(asset: str, df: pd.DataFrame, current_price: Optional[float] = None
         "level": _level(percentile),
         "percentile_1y": round(percentile, 1),
         "usual_daily_move_pct": round(usual, 3),
-        "versus_usual": round(horizons[0]["expected_move_pct"] / usual, 2) if usual else None,
+        "versus_usual": versus_usual,
+        "warnings": movement_warnings(percentile, versus_usual, horizons[0]["chance_of_move_over"]["5"]),
         "track_record": track_record(daily, crypto),
         "history": [
             {"date": day.strftime("%Y-%m-%d"), "expected_move_pct": round(float(np.expm1(value * one_day) * 100), 3)}
@@ -298,6 +314,64 @@ def forecast(asset: str, df: pd.DataFrame, current_price: Optional[float] = None
         "input_window_end": daily.index[-1].strftime("%Y-%m-%d"),
         "model": {"name": "Pooled volatility (HExp)", "fitted_at": model["fitted_at"], "test": model.get("test")},
         "generated_at": datetime.utcnow().isoformat(timespec="seconds"),
+    }
+
+
+def movement_warnings(percentile: float, versus_usual: Optional[float], chance_over_5_pct: float) -> list:
+    """Plain warnings when a large move is more likely than usual."""
+    warnings = []
+    if versus_usual and versus_usual >= 1.5:
+        warnings.append({"kind": "above_usual", "severity": "high" if versus_usual >= 2 else "caution",
+                         "message": f"The next day's expected move is {versus_usual:g}× this asset's usual day."})
+    if percentile >= 90:
+        warnings.append({"kind": "top_of_year", "severity": "caution",
+                         "message": "Expected movement is in the top 10% of the past year."})
+    if chance_over_5_pct >= 10:
+        warnings.append({"kind": "big_move_odds", "severity": "high" if chance_over_5_pct >= 25 else "caution",
+                         "message": f"About a {chance_over_5_pct:g}% chance of a move over 5% by the next close."})
+    return warnings
+
+
+# Next results date per stock, kept for 12 hours: {symbol: (fetched_at, date or None)}
+_earnings_cache: Dict[str, tuple] = {}
+EARNINGS_CACHE_SECONDS = 12 * 3600
+
+
+def _next_earnings(asset: str) -> Optional[str]:
+    """Next scheduled results date from Yahoo Finance, for stocks only. None when unknown."""
+    import time
+
+    import yfinance as yf
+
+    from app.services.asset_registry import get_yfinance_ticker
+
+    hit = _earnings_cache.get(asset)
+    if hit and time.time() - hit[0] < EARNINGS_CACHE_SECONDS:
+        return hit[1]
+    found = None
+    try:
+        dates = (yf.Ticker(get_yfinance_ticker(asset)).calendar or {}).get("Earnings Date") or []
+        today = datetime.utcnow().date()
+        upcoming = sorted(day for day in dates if hasattr(day, "isoformat") and day >= today)
+        found = upcoming[0].isoformat() if upcoming else None
+    except Exception as exc:
+        logger.info(f"[{asset}] No earnings date: {exc}")
+    _earnings_cache[asset] = (time.time(), found)
+    return found
+
+
+def earnings_warning(asset: str, today: Optional[datetime] = None) -> Optional[dict]:
+    if is_crypto(asset) or get_asset(asset).get("type") not in (None, "stock"):
+        return None
+    day = _next_earnings(asset)
+    if not day:
+        return None
+    days_away = (datetime.fromisoformat(day).date() - (today or datetime.utcnow()).date()).days
+    if days_away > 7:
+        return None
+    return {
+        "kind": "earnings", "severity": "high", "date": day,
+        "message": f"Results are due on {day}. These ranges do not allow for it, and prices often jump on results day.",
     }
 
 
@@ -315,11 +389,17 @@ def daily_volatility_forecast_pct(asset: str, df: pd.DataFrame) -> Optional[floa
     return value if np.isfinite(value) and value > 0 else None
 
 
-async def get_forecast(asset: str) -> dict:
+async def get_forecast(asset: str, include_events: bool = True) -> dict:
+    """`include_events` adds an earnings warning for stocks (one cached Yahoo lookup)."""
     from app.services.market_service import get_historical_data
 
     df = await get_historical_data(asset, period="2y", interval="1d")
-    return await asyncio.to_thread(forecast, asset, df)
+    result = await asyncio.to_thread(forecast, asset, df)
+    if include_events and result.get("status") == "ok":
+        warning = await asyncio.to_thread(earnings_warning, result["asset"])
+        if warning:
+            result["warnings"].insert(0, warning)
+    return result
 
 
 # ─────────────────────────────────────────────────────────────

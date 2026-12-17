@@ -45,3 +45,11 @@ def model_dir(tmp_path, monkeypatch):
     path.mkdir()
     monkeypatch.setattr(settings, "MODEL_SAVE_PATH", str(path))
     return str(path)
+
+
+@pytest.fixture(autouse=True)
+def no_earnings_lookup(monkeypatch):
+    """Tests never ask Yahoo Finance for results dates."""
+    from app.services import volatility_service
+
+    monkeypatch.setattr(volatility_service, "_next_earnings", lambda asset: None)

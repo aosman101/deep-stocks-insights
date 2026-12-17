@@ -125,3 +125,34 @@ def position_size_advice(
         "position_pct_of_account": round(position_pct, 2),
         "note": "Educational estimate. Always verify with your broker or financial advisor.",
     }
+
+
+def position_plan(price: float, stop_price: float, account: float, risk_pct: float, side: str = "long") -> Dict:
+    """
+    Size a position so that reaching the stop loses `risk_pct` percent of the account.
+    A wilder market gives a wider stop and so a smaller position, by the same rule.
+    """
+    if price <= 0 or account <= 0 or not 0 < risk_pct <= 100:
+        raise ValueError("Price and account must be positive, and risk between 0 and 100 percent.")
+    distance = price - stop_price if side == "long" else stop_price - price
+    if distance <= 0:
+        raise ValueError("A long stop must be below the price, a short stop above it.")
+    risk_amount = account * risk_pct / 100
+    units = risk_amount / distance
+    value = units * price
+    return {
+        "side": side,
+        "price": round(price, 6),
+        "stop_price": round(stop_price, 6),
+        "stop_distance_pct": round(distance / price * 100, 3),
+        "risk_amount": round(risk_amount, 2),
+        "units": round(units, 6),
+        "position_value": round(value, 2),
+        "position_pct_of_account": round(value / account * 100, 1),
+        "needs_borrowing": value > account,
+        "notes": [
+            "The stop is based on closing prices. Prices can pass it during the day or jump past it "
+            "overnight, so a loss can be larger than planned.",
+            "Educational estimate, not advice.",
+        ],
+    }
