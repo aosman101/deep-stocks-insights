@@ -9,7 +9,7 @@ import LoadingSpinner from '../components/ui/LoadingSpinner'
 import NewsFeed from '../components/ui/NewsFeed'
 import {
   TrendingUp, TrendingDown, Activity, BarChart2,
-  Zap, Globe, ArrowUpRight, Bot, LineChart,
+  Zap, Globe, ArrowUpRight, Bot, LineChart, Briefcase,
 } from 'lucide-react'
 
 const TOP_ASSETS = ['BTC', 'ETH', 'GOLD', 'TSLA', 'AAPL', 'MSFT', 'NVDA', 'AMZN']
@@ -211,7 +211,7 @@ export default function HomePage() {
         {/* Quick-stat strip — visual anchor under hero */}
         <div className="mt-8 grid grid-cols-2 sm:grid-cols-4 gap-px bg-surface-border border border-surface-border animate-rise" style={{ animationDelay: '450ms' }}>
           {[
-            { k: 'Models',   v: '3', sub: 'blended in ensemble' },
+            { k: 'Forecasts', v: '7d', sub: 'ahead' },
             { k: 'Assets',   v: '50', sub: 'tracked' },
             { k: 'Latency',  v: '30s', sub: 'stream push' },
             { k: 'Coverage', v: '24/7', sub: 'global desks' },
@@ -332,16 +332,18 @@ export default function HomePage() {
             <h2 className="section-title mb-0">Choose your desk</h2>
           </div>
           <div className="hidden md:block font-mono text-[10px] uppercase tracking-[0.22em] text-parchment-faint">
-            5 departments
+            7 departments
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          <DeskTile label="Predict"     desc="Multi-model forecasts with directional view, levels, and confidence context." icon={TrendingUp} onClick={() => navigate('/predict')}       delay={100} />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <DeskTile label="Predict"     desc="How far a price could move over 1, 3 and 7 days, with likely price ranges." icon={TrendingUp} onClick={() => navigate('/predict')}       delay={100} />
           <DeskTile label="Charts"      desc="Price action, indicators, overlays, and correlation views in one workspace."  icon={Activity}  onClick={() => navigate('/graph-analysis')} delay={180} />
-          <DeskTile label="Comparison"  desc="Rank models by accuracy, drawdown, and risk-adjusted return over time."       icon={BarChart2}  onClick={() => navigate('/comparison')}     delay={260} />
+          <DeskTile label="Comparison"  desc="Check how often each model was right, against using no model at all."       icon={BarChart2}  onClick={() => navigate('/comparison')}     delay={260} />
           <DeskTile label="AI Insights" desc="Scanner signals, sentiment, and ranked setups across the market."             icon={Zap}        onClick={() => navigate('/ai-insights')}    delay={340} />
           <DeskTile label="Agent Desk"  desc="Track paper-trading sessions, equity curves, telemetry, and execution flow." icon={Bot}        onClick={() => navigate('/agent')}          delay={420} />
+          <DeskTile label="World"       desc="Geopolitical risk, world headlines by topic, and the markets to watch."       icon={Globe}      onClick={() => navigate('/world')}          delay={500} />
+          <DeskTile label="Online Income" desc="Shopify, dropshipping, YouTube and more, with sources and calculators."     icon={Briefcase}  onClick={() => navigate('/income')}         delay={580} />
         </div>
       </section>
 

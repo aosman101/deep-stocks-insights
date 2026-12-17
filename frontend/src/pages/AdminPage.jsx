@@ -123,7 +123,7 @@ function TrainingPanel({ deepAssets = [] }) {
 
         <div className="bg-surface-hover rounded-xl p-4 border border-surface-border">
           <p className="text-sm font-medium text-white mb-1">LightGBM Models</p>
-          <p className="text-xs text-gray-400 mb-3">Train all assets in background (~30s each)</p>
+          <p className="text-xs text-gray-400 mb-3">Train all assets in background (usually a few seconds each)</p>
           <div className="flex items-center gap-2 mb-3">
             {['all','crypto','stocks'].map(t => (
               <button

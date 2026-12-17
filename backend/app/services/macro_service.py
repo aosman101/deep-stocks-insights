@@ -217,14 +217,14 @@ def _fng_color(value: int) -> str:
 
 def _fng_description(value: int) -> str:
     if value >= 75:
-        return "Markets are extremely greedy. Historically a contrarian sell signal — consider reducing exposure."
+        return "Crypto sentiment is extremely greedy. Crowded optimism can reverse quickly, but this does not say when."
     if value >= 55:
         return "Greed is driving the market. Momentum is positive but risk of correction is elevated."
     if value >= 46:
         return "Sentiment is neutral. No strong directional bias from crowd psychology."
     if value >= 26:
-        return "Fear dominates. Historically a contrarian buy signal — potential accumulation opportunity."
-    return "Extreme fear in the market. Historically strong contrarian buy signal. High conviction dip-buyers."
+        return "Fear dominates crypto sentiment. It shows the mood, not where prices go next."
+    return "Crypto sentiment is in extreme fear. Prices often swing widely at such times, in either direction."
 
 
 def _fear_greed_fallback() -> Dict:
@@ -375,7 +375,7 @@ def _generate_macro_insights(macro: Dict, fear_greed: Dict) -> List[Dict]:
         insights.append({
             "title": f"BTC Sentiment: {fear_greed.get('label', '')}",
             "body": fear_greed.get("description", ""),
-            "sentiment": "BULLISH" if fg < 30 else ("BEARISH" if fg > 70 else "NEUTRAL"),
+            "sentiment": "NEUTRAL",  # a mood reading, not a price forecast
             "asset": "BTC",
             "icon": "psychology",
         })

@@ -205,6 +205,8 @@ export default function ComparisonPage() {
   const comparisonRows = activeMethod?.comparison ?? accuracy?.comparison ?? []
   const activeMeta = METHOD_META[selectedMethod] ?? METHOD_META.ensemble
   const ActiveMethodIcon = activeMeta.icon
+  const beatsGuessing = accuracy?.baseline != null
+    && methods[accuracy.best_method]?.directional_accuracy > accuracy.baseline.always_up_accuracy
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -255,11 +257,11 @@ export default function ComparisonPage() {
             <div className="card bg-gradient-to-br from-surface-card via-surface-card to-accent-blue/5">
               <p className="text-xs font-medium uppercase tracking-wider text-gray-500">Leaderboard</p>
               <h2 className="mt-3 text-2xl font-bold text-white">
-                {accuracy.best_method_label ? `${accuracy.best_method_label} leads on ${asset}` : 'No model benchmark available'}
+                {accuracy.best_method_label ? `${accuracy.best_method_label} on ${asset}: ${beatsGuessing ? 'better than guessing “up”' : 'no better than guessing “up”'}` : 'No model benchmark available'}
               </h2>
               <p className="mt-2 max-w-2xl text-sm text-gray-400">
                 {accuracy.best_method_label
-                  ? `${accuracy.best_method_label} currently has the strongest directional accuracy in the selected walk-forward window.`
+                  ? `It was right on ${methods[accuracy.best_method]?.directional_accuracy}% of ${methods[accuracy.best_method]?.verified} sessions, too few to prove it can predict direction.`
                   : 'The selected asset or backend environment does not currently support this benchmark.'}
               </p>
               <p className="mt-4 text-xs text-gray-500">
