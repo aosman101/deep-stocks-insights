@@ -476,7 +476,7 @@ export default function PredictPage() {
         </div>
       )}
 
-      {loading && (
+      {showGuess && loading && (
         <div className="card flex items-center justify-center py-20">
           <LoadingSpinner size="lg" />
         </div>

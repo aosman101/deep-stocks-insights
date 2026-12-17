@@ -8,6 +8,8 @@ import { useSearchParams } from 'react-router-dom'
 import { analyticsApi } from '../services/api'
 import AssetSelector from '../components/ui/AssetSelector'
 import LoadingSpinner from '../components/ui/LoadingSpinner'
+import DirectionCheckTable from '../components/predict/DirectionCheckTable'
+import { useAuth } from '../context/AuthContext'
 import {
   ComposedChart, Line, Bar, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer, ReferenceLine, Legend,
@@ -155,6 +157,7 @@ function MethodCard({ methodKey, method, active, onSelect, highlight }) {
 }
 
 export default function ComparisonPage() {
+  const { user } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const initialPeriod = PERIOD_OPTIONS.some(option => option.key === searchParams.get('period'))
     ? searchParams.get('period')
@@ -483,6 +486,8 @@ export default function ComparisonPage() {
           ) : null}
         </>
       ) : null}
+
+      <DirectionCheckTable highlight={asset} isAdmin={user?.role === 'admin'} />
     </div>
   )
 }
