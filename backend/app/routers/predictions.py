@@ -277,6 +277,26 @@ async def multi_horizon_prediction(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+def _add_untrained_models(asset: str, models: list[dict]) -> list[dict]:
+    """List supported models that still need training, so the page can say so."""
+    from app.services.asset_registry import has_nhits, has_tft
+    from app.services.model_output_service import build_model_response, get_model_disk_status, get_model_label
+
+    supported = {"nhits": has_nhits(asset), "tft": has_tft(asset), "lightgbm": True}
+    present = {model.get("model_key") for model in models}
+    missing = [
+        build_model_response(
+            asset=asset,
+            model_key=key,
+            status="untrained",
+            message=f"{get_model_label(key)} has not been trained for {asset} yet. An admin can train it from this page.",
+        )
+        for key, available in supported.items()
+        if available and key not in present and not get_model_disk_status(asset, key)["trained"]
+    ]
+    return models + missing
+
+
 @router.get("/{asset}/workspace", response_model=dict)
 async def prediction_workspace(
     asset: str,
@@ -326,6 +346,7 @@ async def prediction_workspace(
                     grouped.setdefault(row.model_key, []).append(row)
                 models = [_cached_response_from_rows(grouped[key]) for key in grouped]
                 current_price = next((model.get("current_price") for model in models if model.get("current_price") is not None), None)
+                models = _add_untrained_models(asset, models)
                 return build_workspace_response(asset=asset, models=models, current_price=current_price)
 
         job_result = await request_prediction_refresh(
@@ -338,6 +359,7 @@ async def prediction_workspace(
         )
         models = [run for run in (job_result.get("runs") or []) if run.get("status") == "ok"]
         current_price = next((model.get("current_price") for model in models if model.get("current_price") is not None), None)
+        models = _add_untrained_models(asset, models)
         return build_workspace_response(asset=asset, models=models, current_price=current_price)
     except asyncio.TimeoutError:
         raise HTTPException(status_code=504, detail="Workspace refresh timed out. Retry shortly.")

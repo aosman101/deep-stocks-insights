@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router-dom'
 import Sidebar from './Sidebar'
 import Navbar from './Navbar'
+import PageErrorBoundary from './PageErrorBoundary'
 
 export default function AppShell() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const { pathname } = useLocation()
 
   return (
     <div className="relative flex h-screen bg-surface overflow-hidden">
@@ -30,7 +32,9 @@ export default function AppShell() {
           <Navbar onMenuToggle={() => setSidebarOpen(true)} />
           <main className="flex-1 overflow-y-auto px-4 py-6 sm:px-8 lg:px-10 lg:py-8">
             <div className="animate-fade-in">
-              <Outlet />
+              <PageErrorBoundary key={pathname}>
+                <Outlet />
+              </PageErrorBoundary>
             </div>
           </main>
         </div>

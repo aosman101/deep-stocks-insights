@@ -15,6 +15,7 @@ import {
   Cpu,
   Gauge,
   Info,
+  Layers3,
   RefreshCw,
   Shield,
   Sparkles,
@@ -40,6 +41,15 @@ const MODEL_META = {
     border: 'border-emerald-500/30',
     button: 'btn-ghost',
     summary: 'Transformer-style temporal forecasting with gated variable selection and self-attention.',
+  },
+  ensemble: {
+    label: 'Ensemble',
+    title: 'Combined Forecast',
+    icon: Layers3,
+    accent: 'text-violet-400',
+    border: 'border-violet-500/30',
+    button: 'btn-ghost',
+    summary: 'A confidence-weighted blend of every model available for this asset.',
   },
   lightgbm: {
     label: 'LightGBM',
@@ -198,7 +208,7 @@ function ProbabilityPanel({ probabilities }) {
 }
 
 function ModelModeCard({ active, modelKey, payload, onSelect }) {
-  const meta = MODEL_META[modelKey]
+  const meta = MODEL_META[modelKey] ?? MODEL_META.lightgbm
   const Icon = meta.icon
   const signal = payload?.prediction?.signal ?? payload?.signal
   const confidence = payload?.prediction?.confidence ?? payload?.confidence
@@ -363,7 +373,7 @@ export default function PredictPage() {
   const ActiveModelIcon = activeModelMeta.icon
   const currentPrice = quote?.price ?? activePrediction?.current_price ?? workspace?.current_price
   const isUp = activePrediction?.predicted_change_pct >= 0
-  const heroLabel = availableModels.length >= 3
+  const heroLabel = availableModels.some((model) => model.model_key === 'nhits')
     ? 'Featured asset with the full sequence-model stack plus universal booster coverage.'
     : 'Universal coverage asset using the LightGBM prediction stack.'
 
@@ -386,7 +396,7 @@ export default function PredictPage() {
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             Refresh
           </button>
-          {user?.role === 'admin' && activePayload && (
+          {user?.role === 'admin' && activePayload && activeModel !== 'ensemble' && (
             <button
               onClick={() => handleRetrain()}
               disabled={trainingModel === activeModel}
@@ -417,6 +427,8 @@ export default function PredictPage() {
                       ? 'bg-accent-blue/15 text-accent-blue'
                       : model.model_key === 'tft'
                         ? 'bg-emerald-500/15 text-emerald-400'
+                        : model.model_key === 'ensemble'
+                          ? 'bg-violet-500/15 text-violet-400'
                         : 'bg-yellow-500/15 text-yellow-400'
                   }`}
                 >
@@ -447,7 +459,7 @@ export default function PredictPage() {
       </div>
 
       <div className={`grid gap-4 ${
-        availableModels.length >= 3 ? 'lg:grid-cols-3' : availableModels.length === 2 ? 'lg:grid-cols-2' : 'grid-cols-1'
+        availableModels.length >= 4 ? 'sm:grid-cols-2 xl:grid-cols-4' : availableModels.length === 3 ? 'lg:grid-cols-3' : availableModels.length === 2 ? 'lg:grid-cols-2' : 'grid-cols-1'
       }`}>
         {availableModels.map((model) => (
           <ModelModeCard
@@ -639,7 +651,7 @@ export default function PredictPage() {
           icon={ActiveModelIcon}
           title={`${activeModelMeta.label} is unavailable for ${asset}`}
           body={activePayload.error ?? activePayload.message ?? 'This model could not produce a forecast right now.'}
-          action={user?.role === 'admin' ? (
+          action={user?.role === 'admin' && activeModel !== 'ensemble' ? (
             <button
               onClick={() => handleRetrain()}
               disabled={trainingModel === activeModel}

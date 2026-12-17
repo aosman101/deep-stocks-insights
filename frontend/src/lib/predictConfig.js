@@ -4,6 +4,7 @@ export const FEATURED_SEQUENCE_SYMBOLS = [
   'BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'ADA', 'DOGE', 'AVAX',
   'GOLD', 'SILVER', 'GAS', 'OIL', 'DIESEL',
   'AAPL', 'MSFT', 'NVDA', 'GOOGL', 'AMZN', 'META', 'TSLA',
+  'SPY', 'QQQ',
 ]
 
 export const FEATURED_SEQUENCE_SET = new Set(FEATURED_SEQUENCE_SYMBOLS)

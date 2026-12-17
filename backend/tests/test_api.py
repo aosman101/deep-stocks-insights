@@ -78,6 +78,20 @@ def test_backtest_uses_real_dates(client, auth):
     assert curve[-1]["date"] > "2020"
 
 
+def test_workspace_lists_models_that_need_training(client, auth, monkeypatch, model_dir):
+    from app.services import inference_worker_service
+
+    async def nothing_trained(**kwargs):
+        return {"runs": []}
+
+    monkeypatch.setattr(inference_worker_service, "request_prediction_refresh", nothing_trained)
+    models = client.get("/api/predictions/SPY/workspace", headers=auth).json()["models"]
+    assert {model["model_key"]: model["status"] for model in models} == {
+        "nhits": "untrained", "tft": "untrained", "lightgbm": "untrained",
+    }
+    assert "has not been trained" in models[0]["message"]
+
+
 def test_model_status_needs_admin(client, auth):
     assert client.get("/api/admin/model-status", headers=auth).status_code == 403
 
