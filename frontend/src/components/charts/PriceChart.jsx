@@ -8,47 +8,40 @@ import {
   Tooltip, ResponsiveContainer, ReferenceLine, Legend
 } from 'recharts'
 
-// Custom candlestick bar shape
-function CandleShape(props) {
-  const { x, y, width, payload } = props
+// More sessions than this are drawn as a line: candles would be thinner than a pixel
+// and thousands of them make the page slow.
+const MAX_CANDLES = 520
+
+// Custom candlestick. The bar spans low to high, so its box gives the price scale.
+function CandleShape({ x, y, width, height, payload }) {
   if (!payload) return null
-
   const { open, close, high, low } = payload
-  const isUp    = close >= open
-  const color   = isUp ? '#22c55e' : '#ef4444'
-  const bodyTop = isUp ? close : open
-  const bodyBot = isUp ? open  : close
-  const barW    = Math.max(width * 0.6, 2)
-  const cx      = x + width / 2
+  if ([open, close, high, low].some(value => value == null)) return null
 
-  // Map price → pixel (y is already the pixel for 'close' from Recharts)
-  // We need to compute y positions from the chart's yAxis domain
-  // Props include `yAxis` with domain; use the scale function if available
-  const scale = props.yAxis?.scale
-  if (!scale) return null
-
-  const yHigh   = scale(high)
-  const yLow    = scale(low)
-  const yBodyT  = scale(bodyTop)
-  const yBodyB  = scale(bodyBot)
+  const color = close >= open ? '#22c55e' : '#ef4444'
+  const top   = Math.min(y, y + height)
+  const size  = Math.abs(height)
+  const toY   = price => (high > low ? top + ((high - price) / (high - low)) * size : top)
+  const bodyY = toY(Math.max(open, close))
+  const barW  = Math.max(width * 0.7, 1)
+  const cx    = x + width / 2
 
   return (
     <g>
-      {/* High-Low wick */}
-      <line x1={cx} y1={yHigh} x2={cx} y2={yLow} stroke={color} strokeWidth={1} />
-      {/* Body */}
+      <line x1={cx} y1={top} x2={cx} y2={top + size} stroke={color} strokeWidth={1} />
       <rect
         x={cx - barW / 2}
-        y={yBodyT}
+        y={bodyY}
         width={barW}
-        height={Math.max(yBodyB - yBodyT, 1)}
+        height={Math.max(toY(Math.min(open, close)) - bodyY, 1)}
         fill={color}
-        stroke={color}
-        strokeWidth={1}
       />
     </g>
   )
 }
+
+const formatPrice = value =>
+  value == null ? '—' : value.toLocaleString('en-US', { maximumFractionDigits: value < 10 ? 4 : 2 })
 
 // Custom tooltip
 function PriceTooltip({ active, payload, label }) {
@@ -59,11 +52,11 @@ function PriceTooltip({ active, payload, label }) {
   return (
     <div className="bg-surface-card border border-surface-border rounded-lg px-3 py-2 text-xs">
       <p className="text-gray-400 mb-1">{label}</p>
-      <p className="text-white">O: <span className="font-mono">{d.open?.toFixed(2)}</span></p>
-      <p className="text-white">H: <span className="font-mono">{d.high?.toFixed(2)}</span></p>
-      <p className="text-white">L: <span className="font-mono">{d.low?.toFixed(2)}</span></p>
+      <p className="text-white">O: <span className="font-mono">{formatPrice(d.open)}</span></p>
+      <p className="text-white">H: <span className="font-mono">{formatPrice(d.high)}</span></p>
+      <p className="text-white">L: <span className="font-mono">{formatPrice(d.low)}</span></p>
       <p className={`font-semibold ${isUp ? 'text-green-400' : 'text-red-400'}`}>
-        C: <span className="font-mono">{d.close?.toFixed(2)}</span>
+        C: <span className="font-mono">{formatPrice(d.close)}</span>
       </p>
       {d.volume != null && (
         <p className="text-gray-400 mt-1">Vol: {d.volume?.toLocaleString()}</p>
@@ -84,12 +77,14 @@ export default function PriceChart({ data = [], height = 320, showSMA = true, sh
   // Format x-axis timestamps
   const formatted = data.map(d => ({
     ...d,
+    span: d.low != null && d.high != null ? [d.low, d.high] : null,
     date: new Date(d.timestamp ?? d.date).toLocaleDateString('en-GB', { month: 'short', day: 'numeric' }),
   }))
 
   const allPrices = formatted.flatMap(d => [d.high, d.low]).filter(Boolean)
-  const priceMin  = Math.floor(Math.min(...allPrices) * 0.995)
-  const priceMax  = Math.ceil(Math.max(...allPrices) * 1.005)
+  const priceMin  = Math.min(...allPrices) * 0.995
+  const priceMax  = Math.max(...allPrices) * 1.005
+  const asCandles = formatted.length <= MAX_CANDLES
 
   return (
     <ResponsiveContainer width="100%" height={height}>
@@ -108,7 +103,7 @@ export default function PriceChart({ data = [], height = 320, showSMA = true, sh
           tick={{ fill: '#6b7280', fontSize: 10 }}
           tickLine={false}
           axisLine={false}
-          tickFormatter={v => v >= 1000 ? `$${(v/1000).toFixed(1)}k` : `$${v.toFixed(0)}`}
+          tickFormatter={v => v >= 1000 ? `$${(v/1000).toFixed(1)}k` : `$${v.toFixed(v < 10 ? 3 : 0)}`}
           width={60}
         />
         <YAxis
@@ -136,15 +131,28 @@ export default function PriceChart({ data = [], height = 320, showSMA = true, sh
           maxBarSize={6}
         />
 
-        {/* Candlesticks rendered as a Bar with custom shape */}
-        <Bar
-          yAxisId="price"
-          dataKey="close"
-          name="Price"
-          shape={<CandleShape />}
-          legendType="none"
-          maxBarSize={12}
-        />
+        {asCandles ? (
+          <Bar
+            yAxisId="price"
+            dataKey="span"
+            name="Price"
+            shape={<CandleShape />}
+            legendType="none"
+            maxBarSize={12}
+            isAnimationActive={false}
+          />
+        ) : (
+          <Line
+            yAxisId="price"
+            type="linear"
+            dataKey="close"
+            name="Price"
+            stroke="#e5e7eb"
+            strokeWidth={1.25}
+            dot={false}
+            isAnimationActive={false}
+          />
+        )}
 
         {/* Optional overlays */}
         {showSMA && (
