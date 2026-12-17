@@ -78,6 +78,16 @@ def test_backtest_uses_real_dates(client, auth):
     assert curve[-1]["date"] > "2020"
 
 
+def test_benchmark_stays_complete_after_a_restart(client, auth):
+    from app.services import runtime_snapshot_service
+
+    for _ in range(2):
+        body = client.get("/api/analytics/PLTR/accuracy?period=1y", headers=auth).json()
+        assert body["baseline"]["total_predictions"] > 0
+        assert body["methods"]["lightgbm"]["comparison"]
+        runtime_snapshot_service._evaluation_snapshots.clear()   # what a restart does
+
+
 def test_workspace_lists_models_that_need_training(client, auth, monkeypatch, model_dir):
     from app.services import inference_worker_service
 

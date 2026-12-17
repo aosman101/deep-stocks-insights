@@ -60,7 +60,7 @@ function HorizonTable({ predictions }) {
             const isUp = p.predicted_change_pct >= 0
             return (
               <tr key={i} className="border-b border-surface-border/50 hover:bg-surface-hover transition-colors">
-                <td className="py-2.5 font-medium text-white">{p.horizon ?? `${i+1}d`}</td>
+                <td className="py-2.5 font-medium text-white">{p.prediction_horizon}</td>
                 <td className="py-2.5 text-right font-mono text-white">
                   ${p.predicted_close?.toLocaleString('en-US', { maximumFractionDigits: 2 })}
                 </td>

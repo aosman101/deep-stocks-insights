@@ -101,7 +101,7 @@ export default function FearGreedGauge({ value, classification, updated }) {
 
       {updated && (
         <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-parchment-faint mt-1">
-          Updated · {updated}
+          Updated · {new Date(/Z|[+-]\d\d:\d\d$/.test(updated) ? updated : `${updated}Z`).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
         </p>
       )}
     </div>

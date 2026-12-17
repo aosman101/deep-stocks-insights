@@ -9,7 +9,7 @@ Analytics Router — /api/analytics  (Estimated / statistical predictions)
 
 import asyncio
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
@@ -17,7 +17,7 @@ from app.config import settings
 from app.database import get_db
 from app.core.dependencies import get_current_active_user
 from app.models.user import User
-from app.models.prediction import ModelMetrics, Prediction
+from app.models.prediction import Prediction
 
 logger = logging.getLogger(__name__)
 
@@ -50,91 +50,6 @@ def _analytics_row_to_payload(row: Prediction) -> dict:
         "take_profit": row.take_profit,
         "generated_at": row.created_at,
         "cache": {"source": "stored_prediction", "fresh": True},
-    }
-
-
-def _metrics_rows_to_accuracy_payload(asset: str, period: str, rows: list[ModelMetrics]) -> dict:
-    labels = {"nhits": "N-HiTS", "tft": "TFT", "lightgbm": "LightGBM", "ensemble": "Ensemble"}
-    methods = {}
-    leaderboard = []
-    for row in rows:
-        methods[row.model_key] = {
-            "key": row.model_key,
-            "label": labels.get(row.model_key, row.model_key.upper()),
-            "status": "ok",
-            "reason": None,
-            "total_predictions": row.total_predictions or 0,
-            "verified": row.total_predictions or 0,
-            "correct_directions": row.correct_directions or 0,
-            "directional_accuracy": row.directional_accuracy,
-            "mae": row.mae,
-            "rmse": row.rmse,
-            "mape": row.mape,
-            "comparison": [],
-            "method": row.notes,
-        }
-        leaderboard.append(
-            {
-                "key": row.model_key,
-                "label": methods[row.model_key]["label"],
-                "directional_accuracy": row.directional_accuracy,
-                "mae": row.mae,
-                "rmse": row.rmse,
-                "mape": row.mape,
-                "total_predictions": row.total_predictions or 0,
-            }
-        )
-
-    if not leaderboard:
-        return {
-            "asset": asset,
-            "period": period,
-            "methods": {},
-            "leaderboard": [],
-            "best_method": None,
-            "best_method_label": None,
-            "selected_method": "ensemble",
-            "total_predictions": 0,
-            "verified": 0,
-            "correct_directions": 0,
-            "mae": None,
-            "rmse": None,
-            "mape": None,
-            "directional_accuracy": None,
-            "comparison": [],
-            "method": None,
-            "generated_at": datetime.utcnow().isoformat(),
-            "cache": {"source": "model_health", "fresh": True},
-        }
-
-    leaderboard.sort(
-        key=lambda item: (
-            item["directional_accuracy"] if item["directional_accuracy"] is not None else -1.0,
-            -(item["mae"] if item["mae"] is not None else 1e9),
-        ),
-        reverse=True,
-    )
-    best = leaderboard[0]
-    selected = methods[best["key"]]
-    return {
-        "asset": asset,
-        "period": period,
-        "methods": methods,
-        "leaderboard": leaderboard,
-        "best_method": best["key"],
-        "best_method_label": best["label"],
-        "selected_method": best["key"],
-        "total_predictions": selected["total_predictions"],
-        "verified": selected["verified"],
-        "correct_directions": selected["correct_directions"],
-        "mae": selected["mae"],
-        "rmse": selected["rmse"],
-        "mape": selected["mape"],
-        "directional_accuracy": selected["directional_accuracy"],
-        "comparison": [],
-        "method": selected["method"],
-        "generated_at": max((row.computed_at for row in rows if row.computed_at), default=datetime.utcnow()).isoformat(),
-        "cache": {"source": "model_health", "fresh": True},
     }
 
 
@@ -368,23 +283,6 @@ async def walk_forward_accuracy(
                 payload = dict(cached_snapshot)
                 payload["cache"] = {"source": "runtime_snapshot", "fresh": True}
                 return payload
-            cutoff = datetime.utcnow() - timedelta(seconds=settings.WALK_FORWARD_CACHE_TTL_SECONDS)
-            cached_rows = (
-                db.query(ModelMetrics)
-                .filter(
-                    ModelMetrics.asset == asset,
-                    ModelMetrics.source == "walk_forward",
-                    ModelMetrics.period == period,
-                    ModelMetrics.computed_at >= cutoff,
-                )
-                .order_by(ModelMetrics.computed_at.desc())
-                .all()
-            )
-            if cached_rows:
-                latest_by_model = {}
-                for row in cached_rows:
-                    latest_by_model.setdefault(row.model_key, row)
-                return _metrics_rows_to_accuracy_payload(asset, period, list(latest_by_model.values()))
 
         from app.services.market_service import get_historical_data
 

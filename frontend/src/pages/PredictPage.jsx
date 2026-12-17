@@ -156,8 +156,8 @@ function HorizonTable({ predictions }) {
           {predictions.map((prediction) => {
             const isUp = prediction.predicted_change_pct >= 0
             return (
-              <tr key={prediction.horizon} className="border-b border-surface-border/50">
-                <td className="py-2.5 font-medium text-white">{prediction.horizon}</td>
+              <tr key={prediction.prediction_horizon} className="border-b border-surface-border/50">
+                <td className="py-2.5 font-medium text-white">{prediction.prediction_horizon}</td>
                 <td className="py-2.5 text-right font-mono text-white">{formatPrice(prediction.predicted_close)}</td>
                 <td className={`py-2.5 text-right font-mono ${isUp ? 'text-green-400' : 'text-red-400'}`}>
                   {formatPercent(prediction.predicted_change_pct)}
@@ -299,11 +299,12 @@ export default function PredictPage() {
   )
 
   useEffect(() => {
+    if (!workspace) return   // wait: the linked model may not be in the defaults
     const supportedKeys = availableModels.map((item) => item.model_key)
     if (!supportedKeys.includes(activeModel)) {
       setActiveModel(supportedKeys[0] ?? 'lightgbm')
     }
-  }, [activeModel, availableModels])
+  }, [activeModel, availableModels, workspace])
 
   useEffect(() => {
     setSearchParams({ asset, model: activeModel }, { replace: true })
