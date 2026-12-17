@@ -15,6 +15,8 @@ const AdminPage = lazy(() => import('./pages/AdminPage'))
 const LearnPage = lazy(() => import('./pages/LearnPage'))
 const ProfilePage = lazy(() => import('./pages/ProfilePage'))
 const AgentPage = lazy(() => import('./pages/AgentPage'))
+const OnlineIncomePage = lazy(() => import('./pages/OnlineIncomePage'))
+const WorldPage = lazy(() => import('./pages/WorldPage'))
 
 function ProtectedRoute({ children, adminOnly = false }) {
   const { user, loading } = useAuth()
@@ -65,6 +67,8 @@ export default function App() {
         <Route path="history"          element={<Navigate to="/graph-analysis?period=25y" replace />} />
         <Route path="ai-insights"      element={<AIInsightsPage />} />
         <Route path="agent"            element={<AgentPage />} />
+        <Route path="world"            element={<WorldPage />} />
+        <Route path="income"           element={<OnlineIncomePage />} />
         <Route path="learn"             element={<LearnPage />} />
         <Route path="profile"          element={<ProfilePage />} />
         <Route path="admin"            element={

@@ -97,7 +97,7 @@ const TRADING_CONCEPTS = [
     content: [
       {
         heading: 'What The Models Do',
-        text: 'N-HiTS is strong for multi-horizon time-series forecasting, LightGBM is fast and good with engineered features, and ensembles work because different models fail in different ways. The point of the stack is robustness, not pretending one model sees everything.',
+        text: 'The volatility model estimates how far a price could move, which past movement really does help to predict. LightGBM guesses the direction, and in testing it was right about half the time, so treat that part as an experiment.',
       },
       {
         heading: 'Validate Properly',

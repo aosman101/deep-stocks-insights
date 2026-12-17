@@ -12,6 +12,8 @@ import {
   User,
   X,
   Bot,
+  Briefcase,
+  Globe,
 } from 'lucide-react'
 
 const NAV_ITEMS = [
@@ -21,6 +23,8 @@ const NAV_ITEMS = [
   { to: '/comparison',    label: 'Comparison',      icon: GitCompare },
   { to: '/ai-insights',   label: 'AI Insights',     icon: Sparkles   },
   { to: '/agent',         label: 'Agent Desk',      icon: Bot        },
+  { to: '/world',         label: 'World & Geopolitics', icon: Globe },
+  { to: '/income',        label: 'Online Income',   icon: Briefcase  },
   { to: '/learn',         label: 'Learn & Markets', icon: BookOpen   },
 ]
 

@@ -84,6 +84,21 @@ export const analyticsApi = {
   getAccuracy:    (asset, p)        => cachedGet(`/api/analytics/${asset}/accuracy`, { params: { period: p }, timeout: LONG_TIMEOUT }),
 }
 
+// ── Expected moves, online income, geopolitics ───────────────
+export const volatilityApi = {
+  getForecast:    (asset)           => cachedGet(`/api/volatility/${asset}`, { timeout: LONG_TIMEOUT }),
+  rank:           (assets)          => cachedGet('/api/volatility', { params: { assets: assets.join(',') }, timeout: LONG_TIMEOUT }),
+}
+
+export const businessApi = {
+  getGuides:      ()                => cachedGet('/api/business/guides'),
+  calculate:      (kind, values)    => api.get(`/api/business/calculate/${kind}`, { params: values }),
+}
+
+export const geopoliticsApi = {
+  getOverview:    (topic)           => cachedGet('/api/geopolitics', { params: { topic }, timeout: LONG_TIMEOUT }),
+}
+
 // ── Macro ─────────────────────────────────────────────────────
 export const macroApi = {
   getSummary:     ()                => cachedGet('/api/macro/snapshot'),

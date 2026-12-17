@@ -21,7 +21,5 @@ export function supportsSequenceModel(symbol = '') {
 }
 
 export function getDefaultModelKeys(symbol = '') {
-  const keys = ['lightgbm']
-  if (supportsSequenceModel(symbol)) keys.unshift('tft', 'nhits')
-  return keys
+  return symbol ? ['lightgbm'] : []   // the server lists any other model that is switched on
 }

@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { adminApi, analyticsApi, marketApi, predictionsApi, scannerApi } from '../services/api'
+import { adminApi, analyticsApi, marketApi, predictionsApi, scannerApi, volatilityApi } from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import AssetSelector from '../components/ui/AssetSelector'
 import SignalBadge from '../components/ui/SignalBadge'
 import StatCard from '../components/ui/StatCard'
 import LoadingSpinner from '../components/ui/LoadingSpinner'
 import MonteCarloCone from '../components/charts/MonteCarloCone'
+import MoveForecast, { formatPrice } from '../components/predict/MoveForecast'
 import { DEFAULT_PREDICT_ASSET, getDefaultModelKeys } from '../lib/predictConfig'
 import {
   Activity,
@@ -53,19 +54,13 @@ const MODEL_META = {
   },
   lightgbm: {
     label: 'LightGBM',
-    title: 'Universal Booster',
+    title: 'Direction Guess',
     icon: BarChart2,
     accent: 'text-yellow-400',
     border: 'border-yellow-500/30',
     button: 'btn-ghost',
-    summary: 'Universal next-close prediction with directional probabilities and feature importances.',
+    summary: 'A fast guess at the next close, with odds for up, flat and down.',
   },
-}
-
-function formatPrice(value) {
-  return value != null
-    ? `$${Number(value).toLocaleString('en-US', { maximumFractionDigits: 2 })}`
-    : '—'
 }
 
 function formatPercent(value, digits = 2) {
@@ -273,7 +268,7 @@ export default function PredictPage() {
   const { user } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const [asset, setAsset] = useState(searchParams.get('asset')?.toUpperCase() ?? DEFAULT_PREDICT_ASSET)
-  const [activeModel, setActiveModel] = useState(searchParams.get('model') ?? 'nhits')
+  const [activeModel, setActiveModel] = useState(searchParams.get('model') ?? 'lightgbm')
   const [workspace, setWorkspace] = useState(null)
   const [quote, setQuote] = useState(null)
   const [pageError, setPageError] = useState('')
@@ -281,6 +276,7 @@ export default function PredictPage() {
   const [trainingModel, setTrainingModel] = useState('')
   const [mcData, setMcData] = useState(null)
   const [histData, setHistData] = useState([])
+  const [move, setMove] = useState({ data: null, error: '' })
   const [notice, setNotice] = useState('')
   const latestRequest = useRef(0)
 
@@ -327,6 +323,11 @@ export default function PredictPage() {
     marketApi.getHistorical(symbol, '3mo')
       .then(ifCurrent((res) => setHistData(res.data?.data ?? [])), ifCurrent(() => setHistData([])))
 
+    volatilityApi.getForecast(symbol).then(
+      ifCurrent((res) => setMove({ data: res.data, error: '' })),
+      ifCurrent((error) => setMove({ data: null, error: getErrorMessage(error, '') })),
+    )
+
     await predictionsApi.getWorkspace(symbol, force).then(
       ifCurrent((res) => setWorkspace(res.data)),
       ifCurrent((error) => {
@@ -342,6 +343,7 @@ export default function PredictPage() {
     setQuote(null)
     setMcData(null)
     setHistData([])
+    setMove({ data: null, error: '' })
     setNotice('')
     fetchPredictions(asset)
     return () => { latestRequest.current += 1 }
@@ -371,12 +373,8 @@ export default function PredictPage() {
   const activePayload = modelsByKey[activeModel]
   const activePrediction = activePayload?.prediction
   const activeModelMeta = MODEL_META[activeModel] ?? MODEL_META.lightgbm
-  const ActiveModelIcon = activeModelMeta.icon
   const currentPrice = quote?.price ?? activePrediction?.current_price ?? workspace?.current_price
   const isUp = activePrediction?.predicted_change_pct >= 0
-  const heroLabel = availableModels.some((model) => model.model_key === 'nhits')
-    ? 'Featured asset with the full sequence-model stack plus universal booster coverage.'
-    : 'Universal coverage asset using the LightGBM prediction stack.'
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -387,7 +385,7 @@ export default function PredictPage() {
             Predict
           </h1>
           <p className="mt-0.5 text-sm text-gray-400">
-            One workspace for N-HiTS, TFT, and LightGBM forecasts using one shared schema.
+            How far a price could move, with a separate guess at the direction.
           </p>
         </div>
 
@@ -410,53 +408,21 @@ export default function PredictPage() {
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1.45fr_1fr]">
-        <div className="card bg-gradient-to-br from-surface-card via-surface-card to-accent-blue/5">
-          <p className="text-xs font-medium uppercase tracking-wider text-gray-500">Prediction Workspace</p>
-          <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <h2 className="text-3xl font-bold text-white">{asset}</h2>
-              <p className="mt-1 max-w-xl text-sm text-gray-400">{heroLabel}</p>
-            </div>
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <h2 className="text-3xl font-bold text-white">{asset}</h2>
+        <p className="text-2xl font-semibold text-white">{formatPrice(currentPrice)}</p>
+        <p className={`text-sm font-medium ${quote?.change_24h_pct >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+          {quote?.change_24h_pct != null ? `${formatPercent(quote.change_24h_pct)} today` : ''}
+        </p>
+      </div>
 
-            <div className="flex flex-wrap gap-2">
-              {availableModels.map((model) => (
-                <span
-                  key={model.model_key}
-                  className={`rounded-full px-3 py-1 text-xs font-medium ${
-                    model.model_key === 'nhits'
-                      ? 'bg-accent-blue/15 text-accent-blue'
-                      : model.model_key === 'tft'
-                        ? 'bg-emerald-500/15 text-emerald-400'
-                        : model.model_key === 'ensemble'
-                          ? 'bg-violet-500/15 text-violet-400'
-                        : 'bg-yellow-500/15 text-yellow-400'
-                  }`}
-                >
-                  {MODEL_META[model.model_key]?.label ?? model.model_label}
-                </span>
-              ))}
-            </div>
-          </div>
-        </div>
+      <MoveForecast data={move.data} error={move.error} loading={loading || !move.error} />
 
-        <div className="card">
-          <p className="text-xs font-medium uppercase tracking-wider text-gray-500">Live Context</p>
-          <div className="mt-3 flex items-start justify-between gap-4">
-            <div>
-              <p className="text-3xl font-bold text-white">{formatPrice(currentPrice)}</p>
-              <p className={`mt-1 text-sm font-medium ${quote?.change_24h_pct >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-                {quote?.change_24h_pct != null ? `${formatPercent(quote.change_24h_pct)} today` : 'Live quote pending'}
-              </p>
-            </div>
-            <div className="rounded-xl border border-surface-border bg-surface p-3">
-              <ActiveModelIcon className={`h-5 w-5 ${activeModelMeta.accent}`} />
-            </div>
-          </div>
-          <p className="mt-4 text-sm text-gray-400">
-            The selected model returns the same core fields as every other model. Extra sections only appear when that model produces them.
-          </p>
-        </div>
+      <div>
+        <h2 className="text-lg font-semibold text-white">Which way? An experimental guess</h2>
+        <p className="mt-1 text-sm text-gray-400">
+          In testing, this was right 50.6% of the time, no better than always guessing &quot;up&quot;. Do not trade on it.
+        </p>
       </div>
 
       <div className={`grid gap-4 ${
