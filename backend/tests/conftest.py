@@ -12,6 +12,7 @@ os.environ.setdefault("DATABASE_URL", f"sqlite:///{_TMP}/test.db")
 os.environ.setdefault("MODEL_SAVE_PATH", os.path.join(_TMP, "models"))
 os.environ.setdefault("SECRET_KEY", "test-secret-key-that-is-long-enough-for-hs256")
 os.environ.setdefault("DEBUG", "true")
+os.environ.setdefault("DEEP_MODELS_ENABLED", "true")
 os.environ.setdefault("ADMIN_PASSWORD", "")
 os.environ.setdefault("AGENT_API_KEYS", "test-agent-key-0123456789abcdef")
 

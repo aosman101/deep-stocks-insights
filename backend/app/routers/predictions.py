@@ -291,6 +291,14 @@ async def multi_horizon_prediction(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+def _without_single_model_ensemble(models: list[dict]) -> list[dict]:
+    """An ensemble of one model only repeats that model, so the page leaves it out."""
+    return [
+        model for model in models
+        if model.get("model_key") != "ensemble" or "+" in (model.get("model_version") or "")
+    ]
+
+
 def _add_untrained_models(asset: str, models: list[dict]) -> list[dict]:
     """List supported models that still need training, so the page can say so."""
     from app.services.asset_registry import has_nhits, has_tft
@@ -360,7 +368,7 @@ async def prediction_workspace(
                     grouped.setdefault(row.model_key, []).append(row)
                 models = [_cached_response_from_rows(grouped[key]) for key in grouped]
                 current_price = next((model.get("current_price") for model in models if model.get("current_price") is not None), None)
-                models = _add_untrained_models(asset, models)
+                models = _add_untrained_models(asset, _without_single_model_ensemble(models))
                 return build_workspace_response(asset=asset, models=models, current_price=current_price)
 
         job_result = await request_prediction_refresh(
@@ -373,7 +381,7 @@ async def prediction_workspace(
         )
         models = [run for run in (job_result.get("runs") or []) if run.get("status") == "ok"]
         current_price = next((model.get("current_price") for model in models if model.get("current_price") is not None), None)
-        models = _add_untrained_models(asset, models)
+        models = _add_untrained_models(asset, _without_single_model_ensemble(models))
         return build_workspace_response(asset=asset, models=models, current_price=current_price)
     except asyncio.TimeoutError:
         raise HTTPException(status_code=504, detail="Workspace refresh timed out. Retry shortly.")

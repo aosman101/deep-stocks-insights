@@ -128,7 +128,15 @@ async def lifespan(app: FastAPI):
         id="score_and_trim",
         next_run_time=datetime.now() + timedelta(minutes=2),
     )
-    if settings.SEQUENCE_RETRAIN_PER_RUN > 0:
+    from app.services.volatility_service import refit_if_stale
+    scheduler.add_job(
+        refit_if_stale,
+        "interval",
+        hours=12,
+        id="volatility_refit",
+        next_run_time=datetime.now() + timedelta(minutes=10),
+    )
+    if settings.DEEP_MODELS_ENABLED and settings.SEQUENCE_RETRAIN_PER_RUN > 0:
         scheduler.add_job(
             retrain_stale_sequence_models,
             "interval",
@@ -212,7 +220,10 @@ async def add_request_id(request: Request, call_next):
 #  Routers
 # ─────────────────────────────────────────────────────────────
 
-from app.routers import auth, admin, market, predictions, analytics, ws, macro, scanner, finnhub, twelvedata, agent
+from app.routers import (
+    admin, agent, analytics, auth, business, finnhub, geopolitics, macro, market, predictions, scanner,
+    twelvedata, volatility, ws,
+)
 from app.services.asset_registry import NHITS_FEATURED, TFT_FEATURED
 
 app.include_router(auth.router)
@@ -220,7 +231,10 @@ app.include_router(admin.router)
 app.include_router(market.router)
 app.include_router(predictions.router)
 app.include_router(analytics.router)
+app.include_router(volatility.router)
 app.include_router(macro.router)
+app.include_router(geopolitics.router)
+app.include_router(business.router)
 app.include_router(scanner.router)
 app.include_router(finnhub.router)
 app.include_router(twelvedata.router)

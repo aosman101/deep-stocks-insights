@@ -181,6 +181,10 @@ class Settings(BaseSettings):
         return self
 
     # ML Model
+    # The N-HiTS and TFT price models are off by default: they need TensorFlow (about 2 GB)
+    # and long training, and did not beat "the price stays the same" in testing. To use
+    # them, install requirements-deep.txt and set this to true.
+    DEEP_MODELS_ENABLED: bool = False
     MODEL_LOOKBACK_WINDOW: int = 50
     MODEL_NHITS_HIDDEN_DIM: int = 256
     MODEL_NHITS_MLP_LAYERS: int = 3

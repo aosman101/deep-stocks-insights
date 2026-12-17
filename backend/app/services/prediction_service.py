@@ -166,6 +166,13 @@ def _sequence_model_note(model_key: str, lower: Optional[float], upper: Optional
     )
 
 
+def _expected_volatility(asset: str, df: pd.DataFrame) -> Optional[float]:
+    """Volatility for price ranges: the pooled model, or a simple average when history is short."""
+    from app.services.volatility_service import daily_volatility_forecast_pct
+
+    return daily_volatility_forecast_pct(asset, df) or forecast_volatility_pct(df)
+
+
 def _compute_mae(df: pd.DataFrame) -> float:
     recent_close = df["close"].values[-10:]
     recent_ema = float(pd.Series(recent_close).ewm(span=3).mean().iloc[-1])
@@ -348,7 +355,7 @@ async def _run_sequence(
         mae_approx=mae_approx,
         horizons=horizons,
         daily_vol_pct=daily_volatility_pct(df),
-        forecast_vol_pct=forecast_volatility_pct(df),
+        forecast_vol_pct=_expected_volatility(asset, df),
     )
 
     primary = predictions[0]
@@ -409,7 +416,7 @@ async def run_lightgbm_model_prediction(
             message=result.get("message", "LightGBM prediction is unavailable."),
         )
 
-    lower, upper = forecast_range(result["predicted_price"], current_price, forecast_volatility_pct(df))
+    lower, upper = forecast_range(result["predicted_price"], current_price, _expected_volatility(asset, df))
     prediction = build_prediction_item(
         asset=asset,
         model_key="lightgbm",
@@ -524,7 +531,7 @@ async def run_ensemble_prediction(
     mae_approx = float(np.mean(mae_candidates)) if mae_candidates else _compute_mae(df)
     signal, strength, change_pct = generate_signal(current_price, predicted_close, mae_approx)
     lower, upper = forecast_range(
-        predicted_close, current_price, forecast_volatility_pct(df), model_sd_pct=disagreement_pct
+        predicted_close, current_price, _expected_volatility(asset, df), model_sd_pct=disagreement_pct
     )
     uncertainty = {"lower": lower, "median": predicted_close, "upper": upper}
     notes = (

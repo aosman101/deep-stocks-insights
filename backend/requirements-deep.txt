@@ -1,0 +1,4 @@
+# Optional N-HiTS and TFT models. Also set DEEP_MODELS_ENABLED=true in .env.
+-r requirements.txt
+tensorflow==2.22.0
+keras==3.16.0

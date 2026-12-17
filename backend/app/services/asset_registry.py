@@ -4,6 +4,8 @@ Curated catalog of top cryptocurrencies and stocks.
 Also supports open search for any valid yfinance ticker.
 """
 
+from app.config import settings
+
 CRYPTO_ASSETS = {
     "BTC":   {"name": "Bitcoin",          "ticker": "BTC-USD",  "coingecko_id": "bitcoin",        "type": "crypto"},
     "ETH":   {"name": "Ethereum",         "ticker": "ETH-USD",  "coingecko_id": "ethereum",       "type": "crypto"},
@@ -73,8 +75,8 @@ SYMBOL_ALIASES = {
     "MATIC": "POL",    # Polygon migrated MATIC to POL
 }
 
-# Featured assets that have N-HiTS model support
-NHITS_FEATURED = {
+# Assets the optional N-HiTS and TFT models cover (see DEEP_MODELS_ENABLED)
+_DEEP_MODEL_ASSETS = {
     # Crypto
     "BTC", "ETH", "SOL", "XRP", "BNB", "ADA", "DOGE", "AVAX",
     # Commodities
@@ -84,6 +86,7 @@ NHITS_FEATURED = {
     # ETFs (the AI trading agent's default universe includes SPY and QQQ)
     "SPY", "QQQ",
 }
+NHITS_FEATURED = _DEEP_MODEL_ASSETS if settings.DEEP_MODELS_ENABLED else set()
 
 
 def canonical_symbol(symbol: str) -> str:

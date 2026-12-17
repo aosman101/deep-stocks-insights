@@ -23,8 +23,7 @@ pandas==2.3.3
 scikit-learn==1.10.0
 scipy==1.18.1
 lightgbm==4.7.0
-tensorflow==2.22.0
-keras==3.16.0
+xlrd==2.0.2              # geopolitical risk index file
 
 # --- Market Data ---
 yfinance==1.8.0

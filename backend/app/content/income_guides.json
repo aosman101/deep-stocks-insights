@@ -1,0 +1,374 @@
+{
+ "checked_on": "2026-12-17",
+ "note": "Start cost, speed and effort are general judgements, not measured figures. Facts with a source were checked on the date shown. Rules differ by country. Educational information, not financial, tax or legal advice.",
+ "guides": [
+  {
+   "key": "freelancing",
+   "name": "Freelancing",
+   "group": "Sell a skill",
+   "summary": "Get paid for work you can already do: writing, design, video editing, coding, admin, tutoring.",
+   "start_cost": "Low",
+   "first_income": "Fastest",
+   "effort": "Steady client work",
+   "good_for": "Anyone with a usable skill who needs income soon. It can fund the slower ideas below.",
+   "risks": [
+    "Income stops when you stop working",
+    "Finding the first few clients is the hard part",
+    "Marketplaces take a fee from each job, so check it first"
+   ],
+   "first_steps": [
+    "Pick one service and one type of customer",
+    "Make two or three samples, even unpaid ones for yourself",
+    "Contact 10 potential clients a week and track the replies",
+    "Raise your price after each few good reviews"
+   ],
+   "facts": [],
+   "calculator": "service"
+  },
+  {
+   "key": "ai-automation",
+   "name": "AI and automation services",
+   "group": "Sell a skill",
+   "summary": "Set up chatbots, document handling, reports or workflows for small businesses.",
+   "start_cost": "Low",
+   "first_income": "Fast",
+   "effort": "Project work and support",
+   "good_for": "People comfortable with software. Your own site and agent already show what you can build.",
+   "risks": [
+    "Clients pay for solved problems, not for AI itself",
+    "You are responsible for mistakes and for customers' data",
+    "Tools change quickly"
+   ],
+   "first_steps": [
+    "Choose one repetitive task in one industry",
+    "Build a working demo",
+    "Offer a fixed-price trial to three businesses",
+    "Add a monthly support fee once it runs reliably"
+   ],
+   "facts": [],
+   "calculator": "service"
+  },
+  {
+   "key": "youtube",
+   "name": "YouTube channel",
+   "group": "Build an audience",
+   "summary": "Publish videos people search for or return to, then earn from ads, sponsors and your own products.",
+   "start_cost": "Low",
+   "first_income": "Slow",
+   "effort": "Regular publishing for a year or more",
+   "good_for": "People who can make original videos on one subject and keep going without early income.",
+   "risks": [
+    "Most channels earn little or nothing for a long time",
+    "Mass-produced or templated AI videos can be refused monetisation",
+    "One platform controls your reach"
+   ],
+   "first_steps": [
+    "Choose one audience and one problem, not several topics",
+    "Plan 20 video titles before filming the first",
+    "Publish weekly; improve the title, thumbnail and first 30 seconds each time",
+    "Add affiliate links or a small product early instead of relying on ads"
+   ],
+   "facts": [
+    {
+     "text": "Ad revenue needs 1,000 subscribers plus 4,000 watch hours in 12 months, or 10 million Shorts views in 90 days.",
+     "source": "YouTube Help",
+     "url": "https://support.google.com/youtube/answer/13429240?hl=en"
+    },
+    {
+     "text": "From 1 February 2027 new channels need 8,000 watch hours, or 20 million Shorts views. Channels already in the programme keep their place, but must accept the new terms by 31 January 2027 to keep earning.",
+     "source": "YouTube Help",
+     "url": "https://support.google.com/youtube/answer/12843009?hl=en"
+    },
+    {
+     "text": "Fan funding starts earlier: 500 subscribers, 3 uploads in 90 days, and 3,000 watch hours or 3 million Shorts views. It is limited to listed countries.",
+     "source": "YouTube Help",
+     "url": "https://support.google.com/youtube/answer/13429240?hl=en"
+    },
+    {
+     "text": "Creators receive 55% of net ad revenue on normal videos and 45% of the revenue allocated to them on Shorts.",
+     "source": "YouTube Help",
+     "url": "https://support.google.com/youtube/answer/72902?hl=en"
+    },
+    {
+     "text": "AI-generated content made from generic or unoriginal templates cannot be monetised. Using AI to help edit a script is allowed.",
+     "source": "YouTube Help",
+     "url": "https://support.google.com/youtube/answer/1311392?hl=en"
+    }
+   ],
+   "calculator": "youtube"
+  },
+  {
+   "key": "short-form",
+   "name": "Newsletter, blog or short videos",
+   "group": "Build an audience",
+   "summary": "Grow an audience around one subject, then earn from sponsors, affiliate links or your own product.",
+   "start_cost": "Low",
+   "first_income": "Slow",
+   "effort": "Regular publishing",
+   "good_for": "People who enjoy writing or quick videos more than long ones.",
+   "risks": [
+    "Search and social traffic can fall overnight",
+    "Income is very uneven between creators"
+   ],
+   "first_steps": [
+    "Pick a subject you can cover 50 times",
+    "Collect email addresses from the first day, because you own that list",
+    "Offer one small paid product once people reply to you"
+   ],
+   "facts": [
+    {
+     "text": "Affiliate links and paid mentions must be disclosed clearly, close to the link.",
+     "source": "US FTC endorsement guidance",
+     "url": "https://www.ftc.gov/business-guidance/resources/ftcs-endorsement-guides-what-people-are-asking"
+    }
+   ],
+   "calculator": "service"
+  },
+  {
+   "key": "shopify-brand",
+   "name": "Shopify store with your own product",
+   "group": "Sell products",
+   "summary": "Sell something you make, brand or stock yourself.",
+   "start_cost": "Medium",
+   "first_income": "Medium",
+   "effort": "Product, customer service and marketing",
+   "good_for": "People with a product idea others cannot copy in a day.",
+   "risks": [
+    "Stock ties up money",
+    "Advertising can cost more than the profit on each order",
+    "Tax, returns and safety rules apply from the first sale"
+   ],
+   "first_steps": [
+    "Test demand with pre-orders or a small batch",
+    "Work out the profit per order in the calculator first",
+    "Check product safety, returns and tax rules where you sell",
+    "Build repeat customers through email before raising the ad budget"
+   ],
+   "facts": [
+    {
+     "text": "Basic costs £25 a month, or £19 a month paid yearly (UK price).",
+     "source": "Shopify pricing",
+     "url": "https://www.shopify.com/pricing"
+    },
+    {
+     "text": "On Basic in the UK, online cards cost 2% + 25p. Using another payment provider adds a 2% fee.",
+     "source": "Shopify pricing",
+     "url": "https://www.shopify.com/pricing"
+    }
+   ],
+   "calculator": "store"
+  },
+  {
+   "key": "dropshipping",
+   "name": "Dropshipping",
+   "group": "Sell products",
+   "summary": "Sell products that a supplier ships straight to your customer.",
+   "start_cost": "Medium",
+   "first_income": "Medium",
+   "effort": "Advertising tests and customer service",
+   "good_for": "People who want to learn online selling and can afford to lose their test budget.",
+   "risks": [
+    "Thin margins: ads, refunds and fees often take everything",
+    "Slow delivery or poor quality becomes your refund",
+    "Cheap parcels from abroad now face more duty",
+    "Success rates quoted online come mostly from companies selling tools"
+   ],
+   "first_steps": [
+    "Order the product yourself first",
+    "Prefer suppliers in the country you sell to",
+    "Set a fixed test budget and stop when it is spent",
+    "Use the calculator: know the most you can pay in ads per order"
+   ],
+   "facts": [
+    {
+     "text": "The EU charges a €3 customs duty on parcels worth up to €150 from outside the EU, since 1 July 2026.",
+     "source": "trans.info",
+     "url": "https://trans.info/en/eu-low-value-parcels-486487"
+    },
+    {
+     "text": "The US has withdrawn its duty-free allowance for parcels under $800. Check the current rules before selling there.",
+     "source": "trans.info",
+     "url": "https://trans.info/en/eu-low-value-parcels-486487"
+    }
+   ],
+   "calculator": "store"
+  },
+  {
+   "key": "print-on-demand",
+   "name": "Print on demand",
+   "group": "Sell products",
+   "summary": "Your designs on shirts, mugs, books or posters, printed only when ordered.",
+   "start_cost": "Low",
+   "first_income": "Medium",
+   "effort": "Design and marketing",
+   "good_for": "Designers, or anyone serving a niche group with its own jokes and interests.",
+   "risks": [
+    "Small profit per item",
+    "Crowded with similar designs",
+    "Using brands, characters or celebrities can get you sued or banned"
+   ],
+   "first_steps": [
+    "Pick one niche community",
+    "Publish 20 original designs",
+    "Order samples before promoting",
+    "Drop what does not sell and expand what does"
+   ],
+   "facts": [],
+   "calculator": "store"
+  },
+  {
+   "key": "digital-products",
+   "name": "Digital products and courses",
+   "group": "Sell products",
+   "summary": "Templates, spreadsheets, presets, guides or lessons, made once and sold many times.",
+   "start_cost": "Low",
+   "first_income": "Medium",
+   "effort": "Heavy at the start, light later",
+   "good_for": "People with knowledge that saves others time.",
+   "risks": [
+    "Nobody buys without an audience or search traffic",
+    "Easy to copy",
+    "Refund and tax rules still apply"
+   ],
+   "first_steps": [
+    "Solve one narrow problem you have solved yourself",
+    "Sell it to five people before polishing it",
+    "Use their words on the sales page"
+   ],
+   "facts": [],
+   "calculator": "service"
+  },
+  {
+   "key": "affiliate",
+   "name": "Affiliate marketing",
+   "group": "Build an audience",
+   "summary": "Recommend products and earn commission when people buy through your link.",
+   "start_cost": "Low",
+   "first_income": "Slow",
+   "effort": "Content and search traffic",
+   "good_for": "People who already have, or are building, an audience.",
+   "risks": [
+    "Commission rates can be cut without notice",
+    "Little income without steady traffic",
+    "Undisclosed links can break advertising rules"
+   ],
+   "first_steps": [
+    "Choose products you have really used",
+    "Write comparisons and how-to pages that answer buying questions",
+    "Disclose every link clearly"
+   ],
+   "facts": [
+    {
+     "text": "Amazon's US commission rates run from 0% to 10% depending on category, and 4% for categories not listed.",
+     "source": "Amazon Associates",
+     "url": "https://affiliate-program.amazon.com/help/node/topic/GRXPHT8U84RAYDXZ"
+    },
+    {
+     "text": "Affiliate links and paid mentions must be disclosed clearly, close to the link.",
+     "source": "US FTC endorsement guidance",
+     "url": "https://www.ftc.gov/business-guidance/resources/ftcs-endorsement-guides-what-people-are-asking"
+    }
+   ],
+   "calculator": "service"
+  },
+  {
+   "key": "reselling",
+   "name": "Reselling",
+   "group": "Sell products",
+   "summary": "Buy underpriced items locally or wholesale and sell them online.",
+   "start_cost": "Low",
+   "first_income": "Fast",
+   "effort": "Sourcing, photos and posting",
+   "good_for": "People who know a category well, such as trainers, books or electronics.",
+   "risks": [
+    "Unsold stock",
+    "Fakes and recalled goods",
+    "Regular selling usually counts as taxable trading"
+   ],
+   "first_steps": [
+    "Start with things you already own",
+    "Check sold prices, not asking prices",
+    "Reinvest only the profit"
+   ],
+   "facts": [],
+   "calculator": "store"
+  },
+  {
+   "key": "software",
+   "name": "Apps, tools and websites",
+   "group": "Build an asset",
+   "summary": "Build a small tool people pay for monthly. This site could become one.",
+   "start_cost": "Low",
+   "first_income": "Slow",
+   "effort": "Building, then support and marketing",
+   "good_for": "Developers, or people building with AI tools.",
+   "risks": [
+    "Most tools find no customers",
+    "Security and support are your job",
+    "Giving paid investment advice usually needs a licence, so market tools need care"
+   ],
+   "first_steps": [
+    "Talk to 10 possible customers before building",
+    "Launch the smallest useful version",
+    "Charge from the start, even a little"
+   ],
+   "facts": [],
+   "calculator": "service"
+  },
+  {
+   "key": "trading",
+   "name": "Trading and investing",
+   "group": "Use your money",
+   "summary": "Use money you already have. This is risk, not a wage.",
+   "start_cost": "High",
+   "first_income": "Uncertain",
+   "effort": "Ongoing learning and discipline",
+   "good_for": "Long-term investing with money you will not need for years. Not for replacing an income.",
+   "risks": [
+    "Most short-term retail traders lose",
+    "Borrowed money multiplies losses",
+    "The models on this site do not reliably predict direction"
+   ],
+   "first_steps": [
+    "Keep an emergency fund first",
+    "Practise on the Agent Desk, which uses paper money",
+    "Check the expected move on the Predict page before risking anything"
+   ],
+   "facts": [
+    {
+     "text": "74-89% of retail accounts trading CFDs typically lose money (2018 analysis by national regulators).",
+     "source": "ESMA",
+     "url": "https://www.esma.europa.eu/press-news/esma-news/esma-agrees-prohibit-binary-options-and-restrict-cfds-protect-retail-investors"
+    }
+   ],
+   "calculator": null
+  }
+ ],
+ "warning_signs": [
+  {
+   "text": "Guaranteed income, large returns or a \"proven system\".",
+   "source": "US FTC",
+   "url": "https://consumer.ftc.gov/articles/when-business-offer-or-coaching-program-scam"
+  },
+  {
+   "text": "Pressure to decide now, then requests to pay more for the next level.",
+   "source": "US FTC",
+   "url": "https://consumer.ftc.gov/articles/when-business-offer-or-coaching-program-scam"
+  },
+  {
+   "text": "Paying to get a job. Honest employers never ask for that.",
+   "source": "US FTC",
+   "url": "https://consumer.ftc.gov/articles/job-scams"
+  },
+  {
+   "text": "A cheque to deposit with a request to send some of it back.",
+   "source": "US FTC",
+   "url": "https://consumer.ftc.gov/articles/job-scams"
+  },
+  {
+   "text": "Reshipping parcels from home. It is never a real job.",
+   "source": "US FTC",
+   "url": "https://consumer.ftc.gov/articles/job-scams"
+  }
+ ]
+}
