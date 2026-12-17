@@ -13,11 +13,11 @@ function TrendTooltip({ active, payload, label, name, format }) {
   )
 }
 
-export default function TrendLine({ data, dataKey, name, format, reference, referenceLabel, height = 200 }) {
+export default function TrendLine({ data, dataKey, name, format, reference, height = 200 }) {
   return (
     <div role="img" aria-label={`${name} over the last year. Latest: ${format(data[data.length - 1]?.[dataKey] ?? 0)}`}>
       <ResponsiveContainer width="100%" height={height}>
-        <LineChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+        <LineChart data={data} margin={{ top: 8, right: 28, bottom: 0, left: 0 }}>
           <CartesianGrid stroke="#2a3347" strokeOpacity={0.5} vertical={false} />
           <XAxis
             dataKey="date"
@@ -41,7 +41,6 @@ export default function TrendLine({ data, dataKey, name, format, reference, refe
               y={reference}
               stroke="#9ca3af"
               strokeDasharray="4 4"
-              label={{ value: referenceLabel, position: 'insideTopLeft', fill: '#9ca3af', fontSize: 10 }}
             />
           )}
           <Line

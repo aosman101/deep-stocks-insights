@@ -61,10 +61,9 @@ export default function WorldPage() {
                 name="7-day average"
                 format={(value) => Math.round(value)}
                 reference={100}
-                referenceLabel="1985–2019 average"
               />
               <p className="text-xs text-gray-400">
-                {index.about} Data to {index.as_of}.{' '}
+                {index.about} The dashed line marks it. Data to {index.as_of}.{' '}
                 <a href={index.source_url} target="_blank" rel="noreferrer" className="text-accent-blue hover:underline">{index.source}</a>
               </p>
             </>

@@ -507,8 +507,8 @@ export default function PredictPage() {
             </div>
           )}
 
-          {(activePayload.risk || activePayload.uncertainty) && (
-            <div className="grid gap-4 lg:grid-cols-[1.25fr_0.75fr]">
+          {(activePayload.risk || (activePayload.uncertainty && !move.data)) && (
+            <div className={`grid gap-4 ${move.data ? '' : 'lg:grid-cols-[1.25fr_0.75fr]'}`}>
               {activePayload.risk && (
                 <div className="card space-y-3">
                   <div>
@@ -530,7 +530,7 @@ export default function PredictPage() {
                 </div>
               )}
 
-              {activePayload.uncertainty && (
+              {activePayload.uncertainty && !move.data && (
                 <div className="card">
                   <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
                     <Sparkles className="h-4 w-4 text-accent-blue" />

@@ -4,10 +4,11 @@ import TrendLine from '../charts/TrendLine'
 
 const HORIZON_LABELS = { '1d': 'Next day', '3d': 'Next 3 days', '7d': 'Next 7 days' }
 
-export function formatPrice(value) {
+/** `scale` sets the decimals: pass the asset's price when showing a small change in it. */
+export function formatPrice(value, scale = value) {
   if (value == null) return '—'
-  const digits = Math.abs(value) < 1 ? 5 : Math.abs(value) < 10 ? 4 : 2
-  return `$${Number(value).toLocaleString('en-US', { maximumFractionDigits: digits })}`
+  const digits = Math.abs(scale) < 1 ? 5 : Math.abs(scale) < 10 ? 4 : 2
+  return `$${Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: digits })}`
 }
 
 const formatChance = (value) => (value < 1 ? 'under 1%' : `${Math.round(value)}%`)
@@ -63,7 +64,7 @@ export default function MoveForecast({ data, error, loading }) {
           <div key={row.horizon} className="space-y-3 rounded-xl bg-surface-hover px-4 py-4">
             <p className="text-xs uppercase tracking-wider text-gray-400">{HORIZON_LABELS[row.horizon]}</p>
             <p className="text-2xl font-bold text-white">±{row.expected_move_pct.toFixed(1)}%</p>
-            <p className="text-xs text-gray-400">typical move, about {formatPrice(row.expected_move)}</p>
+            <p className="text-xs text-gray-400">typical move, about {formatPrice(row.expected_move, data.current_price)}</p>
             <RangeBar row={row} price={data.current_price} widest={widest} />
             <dl className="space-y-1 text-xs">
               {[
@@ -83,13 +84,13 @@ export default function MoveForecast({ data, error, loading }) {
 
       <div>
         <p className="text-sm font-medium text-white">Expected daily move over the last year</p>
+        <p className="text-xs text-gray-400">The dashed line is {data.asset}&apos;s usual day.</p>
         <TrendLine
           data={data.history}
           dataKey="expected_move_pct"
           name="Expected move"
           format={(value) => `${Number(value).toFixed(1)}%`}
           reference={data.usual_daily_move_pct}
-          referenceLabel="usual"
           height={170}
         />
       </div>
