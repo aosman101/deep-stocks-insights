@@ -3,40 +3,6 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { AlertCircle, ArrowRight } from 'lucide-react'
 
-const TICKER_TAPE = [
-  { sym: 'BTC',  px: '67,421.08', chg: '+2.14' },
-  { sym: 'ETH',  px: '3,284.55',  chg: '+1.87' },
-  { sym: 'GOLD', px: '2,358.20',  chg: '+0.42' },
-  { sym: 'TSLA', px: '248.31',    chg: '-1.02' },
-  { sym: 'NVDA', px: '924.67',    chg: '+3.41' },
-  { sym: 'AAPL', px: '189.45',    chg: '-0.18' },
-  { sym: 'MSFT', px: '428.90',    chg: '+0.76' },
-  { sym: 'AMZN', px: '184.12',    chg: '+1.29' },
-  { sym: 'DXY',  px: '104.82',    chg: '-0.11' },
-  { sym: 'VIX',  px: '13.42',     chg: '+4.60' },
-]
-
-function TickerStrip({ reverse = false }) {
-  const cls = reverse ? 'animate-marquee-rev' : 'animate-marquee'
-  return (
-    <div className="marquee border-y border-surface-border py-2.5">
-      <div className={`marquee-track ${cls}`}>
-        {[...TICKER_TAPE, ...TICKER_TAPE].map((t, i) => {
-          const up = !t.chg.startsWith('-')
-          return (
-            <span key={i} className="inline-flex items-center gap-2 font-mono text-[11px]">
-              <span className="text-parchment-muted tracking-[0.15em]">{t.sym}</span>
-              <span className="text-parchment">{t.px}</span>
-              <span className={up ? 'text-bull' : 'text-bear'}>{up ? '▲' : '▼'} {t.chg}%</span>
-              <span className="text-parchment-faint">·</span>
-            </span>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
-
 export default function LoginPage() {
   const [form, setForm]       = useState({ email: '', password: '' })
   const [error, setError]     = useState('')
@@ -143,11 +109,6 @@ export default function LoginPage() {
             </div>
           </div>
 
-          {/* Ticker tape */}
-          <div className="animate-fade-in" style={{ animationDelay: '600ms' }}>
-            <TickerStrip />
-          </div>
-
           {/* Footer line */}
           <div className="mt-4 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.22em] text-parchment-faint animate-fade-in" style={{ animationDelay: '700ms' }}>
             <span>Access</span>
@@ -199,12 +160,7 @@ export default function LoginPage() {
                 />
               </div>
               <div>
-                <div className="flex items-center justify-between mb-2">
-                  <label className="eyebrow">Password</label>
-                  <a href="#" className="font-mono text-[10px] uppercase tracking-[0.18em] text-parchment-muted hover:text-ember-500 transition-colors">
-                    Forgot?
-                  </a>
-                </div>
+                <label className="eyebrow block mb-2">Password</label>
                 <input
                   name="password"
                   type="password"
@@ -249,13 +205,6 @@ export default function LoginPage() {
               Request Access
               <ArrowRight className="w-3.5 h-3.5 opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
             </Link>
-
-            {/* Meta line */}
-            <div className="mt-12 font-mono text-[9px] uppercase tracking-[0.22em] text-parchment-faint text-center leading-loose">
-              Secure channel · TLS 1.3 encrypted
-              <br />
-              No data leaves the research desk.
-            </div>
           </div>
         </div>
       </div>
