@@ -263,6 +263,14 @@ export default function ComparisonPage() {
                   : 'The selected asset or backend environment does not currently support this benchmark.'}
               </p>
               <p className="mt-4 text-xs text-gray-500">
+                {accuracy.baseline ? (
+                  <>
+                    Without any model over the same {accuracy.baseline.total_predictions} sessions: always guessing “up” is
+                    right {accuracy.baseline.always_up_accuracy}% of the time, and assuming no change has a typical error
+                    of ${accuracy.baseline.no_change_mae.toFixed(2)}. A model only adds value if it beats these.
+                    <br />
+                  </>
+                ) : null}
                 Period: {accuracy.period} · Generated: {new Date(accuracy.generated_at).toLocaleString()}
               </p>
             </div>
@@ -305,7 +313,7 @@ export default function ComparisonPage() {
                   label="Directional Accuracy"
                   value={activeMethod.directional_accuracy != null ? `${activeMethod.directional_accuracy}%` : '—'}
                   sub={`${activeMethod.correct_directions}/${activeMethod.verified} correct`}
-                  tone={activeMethod.directional_accuracy >= 55 ? 'good' : 'bad'}
+                  tone={activeMethod.directional_accuracy > (accuracy.baseline?.always_up_accuracy ?? 50) ? 'good' : 'bad'}
                 />
                 <MetricBox
                   label="RMSE"
@@ -316,8 +324,8 @@ export default function ComparisonPage() {
                 <MetricBox
                   label="MAE"
                   value={activeMethod.mae != null ? `$${activeMethod.mae.toFixed(2)}` : '—'}
-                  sub="Mean Absolute Error"
-                  tone="neutral"
+                  sub={accuracy.baseline ? `No-change guess: $${accuracy.baseline.no_change_mae.toFixed(2)}` : 'Mean Absolute Error'}
+                  tone={accuracy.baseline && activeMethod.mae < accuracy.baseline.no_change_mae ? 'good' : 'neutral'}
                 />
                 <MetricBox
                   label="MAPE"

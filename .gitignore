@@ -20,11 +20,15 @@ env/
 *.weights.h5
 *.pkl
 *_meta.txt
+backend/models/
 
 # Database
 *.db
 *.db-journal
 *.sqlite3
+*.db-wal
+*.db-shm
+backend/data/
 
 # Node / Frontend
 node_modules/

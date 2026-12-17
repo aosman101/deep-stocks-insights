@@ -178,7 +178,7 @@ function TrainAssetButton({ asset, apiCall, label = 'N-HiTS' }) {
         state === 'loading' ? 'text-yellow-400' :
         'text-gray-400'
       }`}>
-        {state === 'loading' ? 'Training…' : state === 'ok' ? 'Done ✓' : state === 'error' ? 'Failed ✗' : 'Train'}
+        {state === 'loading' ? 'Sending…' : state === 'ok' ? 'Queued ✓' : state === 'error' ? 'Failed ✗' : 'Train'}
       </span>
     </button>
   )
@@ -273,8 +273,8 @@ export default function AdminPage() {
                   if (!model) return null
                   return (
                     <div key={modelKey} className="mt-1">
-                      <p className={`text-sm font-semibold ${model.trained ? 'text-green-400' : 'text-yellow-400'}`}>
-                        {modelKey.toUpperCase()}: {model.trained ? '✓ Trained' : '⚠ Not trained'}
+                      <p className={`text-sm font-semibold ${model.is_trained ? 'text-green-400' : 'text-yellow-400'}`}>
+                        {modelKey.toUpperCase()}: {model.is_trained ? '✓ Trained' : '⚠ Not trained'}
                       </p>
                       {model.version && <p className="text-xs text-gray-600">{model.version}</p>}
                     </div>

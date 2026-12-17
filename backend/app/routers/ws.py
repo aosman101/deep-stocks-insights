@@ -86,21 +86,19 @@ async def ws_prices(websocket: WebSocket, asset: str):
                     "source": quote.get("source"),
                     "updated_at": datetime.utcnow().isoformat(),
                 }
-                await websocket.send_text(json.dumps(message))
-            except (WebSocketDisconnect, RuntimeError):
-                break   # the visitor left while we were sending
             except Exception as e:
                 logger.error(f"WS price fetch error ({asset}): {e}")
-                await websocket.send_text(json.dumps({
+                message = {
                     "type": "error",
                     "asset": asset,
                     "message": "Price temporarily unavailable",
                     "updated_at": datetime.utcnow().isoformat(),
-                }))
+                }
+            await websocket.send_text(json.dumps(message))
 
             await asyncio.sleep(PUSH_INTERVAL_SECONDS)
 
     except (WebSocketDisconnect, RuntimeError):
-        pass
+        pass   # the visitor left
     finally:
         manager.disconnect(asset, websocket)

@@ -20,7 +20,7 @@ from datetime import datetime
 from typing import Dict, Optional, Sequence, Tuple
 
 import numpy as np
-import tensorflow as tf
+from app.ml.tf_runtime import tf
 
 logger = logging.getLogger(__name__)
 

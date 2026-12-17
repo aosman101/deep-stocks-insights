@@ -65,7 +65,12 @@ export const marketApi = {
 export const predictionsApi = {
   predict:        (asset, h)        => api.get(`/api/predictions/${asset}`, { params: { horizon: h }, timeout: LONG_TIMEOUT }),
   getMultiHorizon:(asset)           => cachedGet(`/api/predictions/${asset}/multi`, { timeout: LONG_TIMEOUT }),
-  getWorkspace:   (asset)           => cachedGet(`/api/predictions/${asset}/workspace`, { timeout: LONG_TIMEOUT }),
+  getWorkspace:   (asset, force)    => {
+    const url = `/api/predictions/${asset}/workspace`
+    if (!force) return cachedGet(url, { timeout: LONG_TIMEOUT })
+    _cache.delete(url)   // later visits must not see the forecast this one replaces
+    return api.get(url, { params: { force_refresh: true }, timeout: LONG_TIMEOUT })
+  },
   getHistory:     (asset, limit)    => cachedGet(`/api/predictions/${asset}/history`, { params: { limit } }),
   getPerformance: (asset)           => cachedGet(`/api/predictions/performance/${asset}`),
 }

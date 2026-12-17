@@ -145,6 +145,8 @@ export default function HomePage() {
       .map(([k, v]) => [k, v.value])
   ) : {}
   const macroInsights = macro?.insights ?? []
+  // Without a FRED key the backend can only send fixed example values.
+  const macroIsLive = (macro?.live_series ?? []).length > 0
 
   const today = new Date().toLocaleDateString('en-GB', {
     weekday: 'long', day: '2-digit', month: 'long', year: 'numeric',
@@ -209,8 +211,8 @@ export default function HomePage() {
         {/* Quick-stat strip — visual anchor under hero */}
         <div className="mt-8 grid grid-cols-2 sm:grid-cols-4 gap-px bg-surface-border border border-surface-border animate-rise" style={{ animationDelay: '450ms' }}>
           {[
-            { k: 'Models',   v: '07', sub: 'in ensemble' },
-            { k: 'Assets',   v: '48', sub: 'tracked live' },
+            { k: 'Models',   v: '3', sub: 'blended in ensemble' },
+            { k: 'Assets',   v: '50', sub: 'tracked' },
             { k: 'Latency',  v: '30s', sub: 'stream push' },
             { k: 'Coverage', v: '24/7', sub: 'global desks' },
           ].map(s => (
@@ -295,6 +297,9 @@ export default function HomePage() {
                   <h4 className="font-display text-base text-parchment tracking-tight">
                     Global pulse
                   </h4>
+                  {!macroLoading && macro && !macroIsLive && (
+                    <p className="mt-1 text-[11px] text-ember-500">Example values, not live data</p>
+                  )}
                 </div>
                 <Globe className="w-3.5 h-3.5 text-ember-500" />
               </div>
@@ -350,7 +355,7 @@ export default function HomePage() {
             </div>
             <div className="hidden md:flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.22em] text-parchment-faint">
               <Globe className="w-3 h-3" />
-              Source · FRED
+              {macroIsLive ? 'Source · FRED' : 'Example values · add a FRED key for live data'}
             </div>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">

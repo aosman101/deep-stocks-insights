@@ -1,0 +1,96 @@
+"""The running application: security, compression, website and main endpoints."""
+
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import Settings, settings
+from tests.conftest import make_ohlcv
+
+
+@pytest.fixture(scope="module")
+def client():
+    import main
+    from app.core.rate_limit import limiter
+    from init_db import init
+
+    init()   # no lifespan: background jobs and workers stay off
+    limiter.reset()
+    yield TestClient(main.app)
+    limiter.reset()
+
+
+@pytest.fixture(autouse=True)
+def history(monkeypatch):
+    from app.core.rate_limit import limiter
+    from app.services import market_service
+
+    df = make_ohlcv(700)
+    df["timestamp"] = pd.date_range(end=pd.Timestamp.now(tz="UTC").normalize(), periods=700, freq="D")
+
+    async def fake(asset, period="1y", interval="1d"):
+        return df.copy()
+
+    monkeypatch.setattr(market_service, "get_historical_data", fake)
+    limiter.reset()
+
+
+@pytest.fixture
+def auth(client):
+    account = {"email": "api@example.com", "username": "apitester", "password": "Str0ng-Passw0rd!"}
+    client.post("/api/auth/register", json=account)
+    response = client.post("/api/auth/login", data={"username": account["email"], "password": account["password"]})
+    assert response.status_code == 200, response.text
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+def test_production_refuses_published_secrets():
+    with pytest.raises(Exception):
+        Settings(ENVIRONMENT="production", DEBUG=False, SECRET_KEY="replace-with-a-random-secret", _env_file=None)
+    with pytest.raises(Exception):
+        Settings(ENVIRONMENT="production", DEBUG=False, SECRET_KEY="short", _env_file=None)
+
+
+def test_history_is_complete_and_compressed(client, auth):
+    response = client.get("/api/market/history/AAPL?period=2y", headers=auth)
+    assert response.status_code == 200, response.text
+    assert response.headers["content-encoding"] == "gzip"
+    body = response.json()
+    assert body["count"] == len(body["data"]) > 400
+    assert set(body["data"][0]) == {"timestamp", "open", "high", "low", "close", "volume", "change_pct"}
+
+
+@pytest.mark.parametrize("path", [
+    "/api/market/indicators/AAPL",
+    "/api/analytics/AAPL/mc?n_simulations=200&horizon_days=7",
+    "/api/analytics/AAPL/compare",
+    "/api/analytics/AAPL/backtest?period=1y",
+    "/api/predictions/performance/AAPL",
+    "/api/predictions/AAPL/history",
+])
+def test_endpoint_works(client, auth, path):
+    response = client.get(path, headers=auth)
+    assert response.status_code == 200, f"{path}: {response.text[:400]}"
+
+
+def test_backtest_uses_real_dates(client, auth):
+    curve = client.get("/api/analytics/AAPL/backtest?period=1y", headers=auth).json()["equity_curve"]
+    assert curve[-1]["date"] > "2020"
+
+
+def test_model_status_needs_admin(client, auth):
+    assert client.get("/api/admin/model-status", headers=auth).status_code == 403
+
+
+def test_unknown_api_path_is_json_404(client):
+    response = client.get("/api/nope")
+    assert response.status_code == 404
+    assert response.json()
+
+
+def test_default_rate_limit_applies(client):
+    limit = int(settings.RATE_LIMIT_DEFAULT.split("/")[0])
+    codes = [client.get("/api/auth/me").status_code for _ in range(limit + 5)]
+    assert codes[0] == 401
+    assert codes[-1] == 429
+    assert client.get("/health").status_code == 200   # health checks are never limited

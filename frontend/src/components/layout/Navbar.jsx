@@ -10,6 +10,7 @@ function PriceTicker({ asset, label, quote }) {
   const price     = data?.price          ?? quote?.price          ?? null
   const changePct = data?.change_24h_pct ?? quote?.change_24h_pct ?? null
   const isUp      = changePct >= 0
+  const digits    = price !== null && price < 10 ? 4 : 2
 
   return (
     <div className="group flex items-center gap-2.5 pr-5 border-r border-surface-border last:border-r-0">
@@ -19,7 +20,7 @@ function PriceTicker({ asset, label, quote }) {
       {price !== null ? (
         <>
           <span className="font-mono text-[13px] tabular-nums text-parchment">
-            {price.toLocaleString('en-US', { maximumFractionDigits: 2 })}
+            {price.toLocaleString('en-US', { maximumFractionDigits: digits })}
           </span>
           {changePct !== null && (
             <span className={`font-mono text-[11px] tabular-nums hidden md:inline ${
@@ -44,18 +45,29 @@ function PriceTicker({ asset, label, quote }) {
 }
 
 export default function Navbar({ onMenuToggle }) {
-  const [lastRefresh, setLastRefresh] = useState(new Date())
+  const [lastRefresh, setLastRefresh] = useState(null)
   const [quotes, setQuotes] = useState({})
 
   useEffect(() => {
-    const id = setInterval(() => setLastRefresh(new Date()), 30_000)
-    return () => clearInterval(id)
-  }, [])
-
-  useEffect(() => {
-    marketApi.getQuotes(['BTC', 'GOLD', 'TSLA', 'ETH'])
-      .then(r => setQuotes(Object.fromEntries((r.data ?? []).map(q => [q.asset, q]))))
-      .catch(() => {})
+    let active = true
+    const refresh = () => {
+      if (document.hidden) return   // no requests from tabs nobody is looking at
+      marketApi.getQuotes(['BTC', 'GOLD', 'TSLA', 'ETH'])
+        .then(r => {
+          if (!active || !r.data?.length) return
+          setQuotes(prev => ({ ...prev, ...Object.fromEntries(r.data.map(q => [q.asset, q])) }))
+          setLastRefresh(new Date())
+        })
+        .catch(() => {})
+    }
+    refresh()
+    const id = setInterval(refresh, 60_000)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      active = false
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', refresh)
+    }
   }, [])
 
   const issueDate = new Date().toLocaleDateString('en-GB', {
@@ -101,7 +113,7 @@ export default function Navbar({ onMenuToggle }) {
           <Clock className="w-3 h-3" />
           <span className="hidden md:inline">Updated</span>
           <span className="text-parchment">
-            {lastRefresh.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            {lastRefresh ? lastRefresh.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '──'}
           </span>
           <span className="h-1 w-1 rounded-full bg-bull animate-pulse" />
         </div>

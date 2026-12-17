@@ -214,7 +214,7 @@ class Settings(BaseSettings):
     SEQUENCE_MAX_MODEL_AGE_DAYS: int = 14
     SEQUENCE_RETRAIN_INTERVAL_HOURS: int = 6
     SCANNER_CACHE_MINUTES: int = 15
-    # Threads LightGBM may use. 0 means half the CPU, which keeps the site responsive
+    # Threads model training may use. 0 means half the CPU, which keeps the site responsive
     # while models train on the same machine.
     ML_CPU_THREADS: int = 0
     # The background refresh stores a forecast every few minutes. Once a day is over,

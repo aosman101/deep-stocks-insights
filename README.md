@@ -5,10 +5,10 @@
 **A full-stack market intelligence platform that forecasts stocks, crypto, ETFs and commodities with deep learning, then puts those forecasts to the test.**
 
 <p>
-  <img src="https://img.shields.io/badge/Python-3.11-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python" />
-  <img src="https://img.shields.io/badge/FastAPI-0.111-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI" />
-  <img src="https://img.shields.io/badge/TensorFlow-2.16-FF6F00?style=for-the-badge&logo=tensorflow&logoColor=white" alt="TensorFlow" />
-  <img src="https://img.shields.io/badge/LightGBM-4.5-02569B?style=for-the-badge&logo=microsoft&logoColor=white" alt="LightGBM" />
+  <img src="https://img.shields.io/badge/Python-3.13-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python" />
+  <img src="https://img.shields.io/badge/FastAPI-0.168-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI" />
+  <img src="https://img.shields.io/badge/TensorFlow-2.22-FF6F00?style=for-the-badge&logo=tensorflow&logoColor=white" alt="TensorFlow" />
+  <img src="https://img.shields.io/badge/LightGBM-4.7-02569B?style=for-the-badge&logo=microsoft&logoColor=white" alt="LightGBM" />
 </p>
 <p>
   <img src="https://img.shields.io/badge/React-18-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React" />
@@ -35,7 +35,7 @@
 Deep Stock Insights brings live market data, technical analysis and machine-learning forecasts into one dashboard. It is built around three ideas:
 
 - **Forecast with more than one model.** N-HiTS and a Temporal Fusion Transformer handle sequence forecasting. LightGBM gives a fast directional signal for any ticker. Statistical baselines such as Monte Carlo simulation sit alongside them for comparison.
-- **Be honest about uncertainty.** Predictions include MC-dropout confidence bands, plausibility and volatility checks, and freshness rules that trigger retraining when a model goes stale.
+- **Be honest about uncertainty.** Predictions include 90% price ranges built from recent volatility and MC-dropout, plausibility and volatility checks, and freshness rules that trigger retraining when a model goes stale.
 - **Score every prediction afterwards.** A background job compares each forecast with the actual closing price once its horizon has passed, so the site shows how accurate each model has really been.
 
 > [!WARNING]
@@ -50,7 +50,7 @@ Deep Stock Insights brings live market data, technical analysis and machine-lear
 <td width="50%" valign="top">
 
 ### 🔮 Predictions
-- N-HiTS and TFT deep forecasts with 1, 3, 5 and 7-day horizons
+- N-HiTS and TFT deep forecasts with 1, 3 and 7-day horizons
 - LightGBM BUY / HOLD / SELL signals for any symbol
 - Monte Carlo price cones and statistical estimates
 - Walk-forward accuracy and simple backtests (Sharpe, max drawdown)
@@ -111,7 +111,7 @@ Deep Stock Insights brings live market data, technical analysis and machine-lear
 | Class | Deep-model coverage (N-HiTS + TFT) |
 |---|---|
 | ₿ **Crypto** | BTC, ETH, SOL, XRP, BNB, ADA, DOGE, AVAX |
-| 🪙 **Commodities** | Gold, Silver, Natural Gas, Oil, Diesel |
+| 🪙 **Commodities** | Gold, Silver, Gasoline (GAS), Oil, Diesel |
 | 🏢 **Stocks** | AAPL, MSFT, NVDA, GOOGL, AMZN, META, TSLA |
 | 🧺 **ETFs** | SPY, QQQ |
 
@@ -183,12 +183,12 @@ deep-stock-insights/
 <details>
 <summary><b>How a prediction is made and checked</b></summary>
 
-1. **Fetch.** Historical OHLCV data comes from yFinance or CoinGecko and is cached in the database.
+1. **Fetch.** Historical OHLCV data comes from yFinance or CoinGecko and is cached in memory for five minutes.
 2. **Engineer.** Technical indicators are computed and features are scaled over a 50-step lookback window.
-3. **Infer.** Inference workers run the model. MC-dropout produces a confidence band.
+3. **Infer.** Inference workers run each model once per refresh and the ensemble reuses the results. The 90% range combines recent volatility with MC-dropout.
 4. **Guard.** Plausibility checks compare the forecast with recent volatility and flag outliers.
 5. **Record.** The prediction is stored with its provenance: model version, inputs and timestamp.
-6. **Verify.** Every 6 hours a job fills in the real close for predictions whose horizon has passed, and updates error and directional accuracy.
+6. **Verify.** Every 6 hours a job fills in the real close once the target session has finished (Friday's 1-day stock forecast is scored on Monday), and updates error and directional accuracy. Repeated automatic forecasts from past days are trimmed to the last one per day.
 7. **Refresh.** Models older than their freshness limit (14 days for sequence models, 7 for LightGBM) are retrained in the background.
 
 </details>
@@ -197,29 +197,37 @@ deep-stock-insights/
 
 ## 🚀 Quick start
 
-### Option A: Docker (recommended)
+### Option A: One command on Windows
+
+Needs [Python 3.12 or 3.13](https://www.python.org/downloads/) and [Node.js](https://nodejs.org/).
+
+```powershell
+.\start.ps1
+```
+
+The script installs everything, creates `backend/.env` with random secrets and an admin password, builds the website and serves the whole site at **http://127.0.0.1:8000**. If Windows blocks it, run `powershell -ExecutionPolicy Bypass -File .\start.ps1`.
+
+### Option B: Docker
 
 ```bash
-cp backend/.env.example backend/.env   # then set SECRET_KEY and ADMIN_PASSWORD
+cp backend/.env.example backend/.env          # then set SECRET_KEY and ADMIN_PASSWORD
+echo "POSTGRES_PASSWORD=<a long password>" > .env
 docker compose up --build
 ```
 
 | Service | URL |
 |---|---|
 | 🌐 App (through nginx) | http://localhost |
-| ⚛️ Frontend | http://localhost:3000 |
-| ⚡ API | http://localhost:8000 |
-| 📘 Interactive API docs | http://localhost:8000/docs |
 
-### Option B: Run locally
+### Option C: Development servers
 
 <details open>
-<summary><b>⚡ Backend</b> (Python 3.11)</summary>
+<summary><b>⚡ Backend</b> (Python 3.12 or 3.13)</summary>
 
 ```bash
 cd backend
 python -m venv .venv
-source .venv/bin/activate
+source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env
 uvicorn main:app --reload --port 8000
@@ -273,6 +281,9 @@ All settings are read from `backend/.env`. See [`backend/.env.example`](backend/
 | `ALLOWED_ORIGINS` | | CORS origins, comma-separated |
 | `PREDICTION_PRIORITY_ASSETS` | | Assets refreshed in the background (default `BTC,SOL,AAPL,GOLD`) |
 | `MODEL_RETRAIN_ON_STARTUP` | | Retrain the deep models when the app starts (default `false`) |
+| `RATE_LIMIT_DEFAULT` | | API requests allowed per visitor (default `240/minute`) |
+| `TRUSTED_CLIENT_IP_HEADER` | | Header with the visitor's address when behind a proxy, such as `CF-Connecting-IP` |
+| `ML_CPU_THREADS` | | CPU threads for training (default `0`, half of them) |
 
 <details>
 <summary><b>🔑 Optional data provider keys</b></summary>
@@ -287,6 +298,15 @@ The platform works without these and falls back to free sources. Each key turns 
 | <img src="https://img.shields.io/badge/-GoldAPI-D4AF37?style=flat-square" /> | `GOLD_API_KEY` | Live gold spot price |
 
 </details>
+
+---
+
+## 🏠 Hosting from a laptop
+
+- **Run one process.** The scheduler, job queue and model caches live inside it, so never start uvicorn with more than one worker.
+- **Publish through a tunnel.** The app listens on this computer only. A [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) pointed at `http://127.0.0.1:8000` adds HTTPS without opening a port on your router. Set `TRUSTED_CLIENT_IP_HEADER=CF-Connecting-IP` so rate limits apply to each visitor.
+- **Keep the laptop awake.** The site is down while it sleeps. Jobs missed by less than an hour run once when it wakes.
+- **Back up** `backend/data/` (accounts and predictions), `backend/models/` and `backend/.env`.
 
 ---
 
@@ -319,10 +339,11 @@ The full interactive reference is at **`/docs`** (Swagger) once the backend is r
 
 ```bash
 cd backend
+pip install -r requirements-dev.txt
 pytest
 ```
 
-The suite covers configuration, preprocessing, the sequence pipeline, the LightGBM service and the prediction plausibility checks.
+The suite covers configuration, preprocessing, the models, price ranges, forecast scoring, market-data caching, rate limiting and the main API endpoints.
 
 ---
 

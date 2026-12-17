@@ -3,6 +3,7 @@ import pickle
 from datetime import datetime, timedelta
 
 import numpy as np
+import pytest
 
 from app.services import lightgbm_service as lgbm
 from tests.conftest import make_ohlcv
@@ -54,11 +55,26 @@ def test_legacy_model_is_detected_and_not_trusted_for_price(model_dir):
 
 
 def test_needs_retrain_by_age():
-    fresh = {"target": "return", "trained_at": datetime.utcnow()}
-    old = {"target": "return", "trained_at": datetime.utcnow() - timedelta(days=10)}
+    current = {"target": "return", "feature_version": lgbm.FEATURE_VERSION}
+    fresh = {**current, "trained_at": datetime.utcnow()}
+    old = {**current, "trained_at": datetime.utcnow() - timedelta(days=10)}
     assert not lgbm.needs_retrain(fresh, 7)
     assert lgbm.needs_retrain(old, 7)
     assert not lgbm.needs_retrain(old, 0)
+    # A model whose features were computed differently is retrained whatever its age.
+    assert lgbm.needs_retrain({"target": "return", "trained_at": datetime.utcnow()}, 7)
+
+
+def test_features_do_not_depend_on_history_length_or_price_scale():
+    df = make_ohlcv(700)
+    full = lgbm._build_features(df).iloc[-1]
+    recent = lgbm._build_features(df.iloc[-400:]).iloc[-1]
+    scaled = df.copy()
+    scaled[["open", "high", "low", "close"]] *= 1000
+    rescaled = lgbm._build_features(scaled).iloc[-1]
+    for name in ("obv_norm", "macd_hist"):
+        assert full[name] == pytest.approx(recent[name], rel=1e-3, abs=1e-6)
+        assert full[name] == pytest.approx(rescaled[name], rel=1e-6)
     assert lgbm.model_trained_at({"version": "lgbm_AAPL_20260404_1521"}) == datetime(2026, 4, 4, 15, 21)
 
 

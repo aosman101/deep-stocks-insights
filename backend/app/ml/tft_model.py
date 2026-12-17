@@ -14,7 +14,7 @@ from datetime import datetime
 from typing import Dict, Optional, Tuple
 
 import numpy as np
-import tensorflow as tf
+from app.ml.tf_runtime import tf
 
 from app.ml.nhits_model import directional_mse_loss
 

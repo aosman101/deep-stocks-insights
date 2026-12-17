@@ -26,10 +26,9 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
-from slowapi.middleware import SlowAPIMiddleware
 
 from app.config import settings
-from app.core.rate_limit import limiter
+from app.core.rate_limit import RateLimitMiddleware, limiter
 from app.logging_config import setup_logging, generate_request_id, request_id_var
 from app.services.model_output_service import get_model_disk_status
 
@@ -179,7 +178,7 @@ app = FastAPI(
 
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
-app.add_middleware(SlowAPIMiddleware)
+app.add_middleware(RateLimitMiddleware)
 
 # ─────────────────────────────────────────────────────────────
 #  CORS
@@ -247,7 +246,6 @@ def api_info():
 
 
 @app.get("/health", tags=["Health"])
-@limiter.exempt
 def health():
     return {
         "status": "healthy",
@@ -282,7 +280,6 @@ if (_dist / "index.html").is_file():
     app.mount("/assets", _ImmutableAssets(directory=_dist / "assets"), name="assets")
 
     @app.get("/{path:path}", include_in_schema=False)
-    @limiter.exempt
     def website(path: str):
         if path.startswith(("api/", "ws/")):
             raise HTTPException(status_code=404, detail="Not found")

@@ -206,12 +206,12 @@ export default function CryptoPredictionsPage() {
           {/* MC uncertainty */}
           {pred.uncertainty && (
             <div className="card">
-              <h2 className="text-sm font-semibold text-white mb-3">MC Dropout Uncertainty</h2>
+              <h2 className="text-sm font-semibold text-white mb-3">Likely range (90%)</h2>
               <div className="grid grid-cols-3 gap-4 text-center">
                 {[
-                  { label: 'Lower bound (5th pct)', val: pred.uncertainty.lower },
-                  { label: 'Median', val: pred.uncertainty.median },
-                  { label: 'Upper bound (95th pct)', val: pred.uncertainty.upper },
+                  { label: 'Lower bound', val: pred.uncertainty.lower },
+                  { label: 'Forecast', val: pred.uncertainty.median },
+                  { label: 'Upper bound', val: pred.uncertainty.upper },
                 ].map(({ label, val }) => (
                   <div key={label}>
                     <p className="text-xs text-gray-400">{label}</p>

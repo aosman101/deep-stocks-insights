@@ -1,17 +1,13 @@
-version: "3.9"
-
 services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: dsi
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in a .env file next to docker-compose.yml}
       POSTGRES_DB: deep_stock_insights
     volumes:
       - pgdata:/var/lib/postgresql/data
-    ports:
-      - "5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U dsi"]
       interval: 5s
@@ -26,22 +22,19 @@ services:
         condition: service_healthy
     env_file: ./backend/.env
     environment:
-      DATABASE_URL: postgresql://dsi:${POSTGRES_PASSWORD:-changeme}@db:5432/deep_stock_insights
+      DATABASE_URL: postgresql://dsi:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in a .env file next to docker-compose.yml}@db:5432/deep_stock_insights
       DEBUG: "false"
       ENVIRONMENT: production
-      ALLOWED_ORIGINS: "http://localhost,http://localhost:3000,https://${DOMAIN:-localhost}"
+      TRUSTED_CLIENT_IP_HEADER: X-Real-IP
+      ALLOWED_ORIGINS: "http://localhost,https://${DOMAIN:-localhost}"
     volumes:
       - model_data:/app/models
-    ports:
-      - "8000:8000"
 
   frontend:
     build: ./frontend
     restart: unless-stopped
     depends_on:
       - backend
-    ports:
-      - "3000:80"
 
   nginx:
     image: nginx:alpine
@@ -50,11 +43,10 @@ services:
       - backend
       - frontend
     ports:
-      - "80:80"
-      - "443:443"
+      # This computer only. Publish the site through a tunnel, which also adds HTTPS.
+      - "127.0.0.1:80:80"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./nginx/certs:/etc/nginx/certs:ro
 
 volumes:
   pgdata:

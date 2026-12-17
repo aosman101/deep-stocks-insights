@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { adminApi, analyticsApi, marketApi, predictionsApi, scannerApi } from '../services/api'
 import { useAuth } from '../context/AuthContext'
@@ -30,7 +30,7 @@ const MODEL_META = {
     accent: 'text-accent-blue',
     border: 'border-accent-blue/40',
     button: 'btn-primary',
-    summary: 'Multi-horizon sequence forecasts with hierarchical temporal blocks and MC dropout bands.',
+    summary: 'Multi-horizon sequence forecasts with hierarchical temporal blocks and 90% price ranges.',
   },
   tft: {
     label: 'TFT',
@@ -271,6 +271,8 @@ export default function PredictPage() {
   const [trainingModel, setTrainingModel] = useState('')
   const [mcData, setMcData] = useState(null)
   const [histData, setHistData] = useState([])
+  const [notice, setNotice] = useState('')
+  const latestRequest = useRef(0)
 
   const availableModels = useMemo(() => {
     if (workspace?.models?.length) return workspace.models
@@ -297,45 +299,41 @@ export default function PredictPage() {
     setSearchParams({ asset, model: activeModel }, { replace: true })
   }, [activeModel, asset, setSearchParams])
 
-  const fetchPredictions = async (symbol = asset) => {
+  const fetchPredictions = async (symbol = asset, { force = false } = {}) => {
+    // Only the newest request may update the page: answers for an asset the user has
+    // already left can arrive late.
+    const request = ++latestRequest.current
+    const ifCurrent = (apply) => (value) => { if (request === latestRequest.current) apply(value) }
+
     setLoading(true)
     setPageError('')
 
-    try {
-      const [workspaceResult, quoteResult] = await Promise.allSettled([
-        predictionsApi.getWorkspace(symbol),
-        marketApi.getLiveQuote(symbol),
-      ])
+    // The quote, history and simulation are quick, so they show without waiting for the models.
+    marketApi.getLiveQuote(symbol)
+      .then(ifCurrent((res) => setQuote(res.data)), ifCurrent(() => setQuote(null)))
+    analyticsApi.getMonteCarlo(symbol, 200, 7)
+      .then(ifCurrent((res) => setMcData(res.data)), ifCurrent(() => setMcData(null)))
+    marketApi.getHistorical(symbol, '3mo')
+      .then(ifCurrent((res) => setHistData(res.data?.data ?? [])), ifCurrent(() => setHistData([])))
 
-      if (workspaceResult.status === 'fulfilled') {
-        setWorkspace(workspaceResult.value.data)
-      } else {
+    await predictionsApi.getWorkspace(symbol, force).then(
+      ifCurrent((res) => setWorkspace(res.data)),
+      ifCurrent((error) => {
         setWorkspace(null)
-        setPageError(getErrorMessage(workspaceResult.reason, 'No predictions are available for this asset right now.'))
-      }
-
-      if (quoteResult.status === 'fulfilled') {
-        setQuote(quoteResult.value.data)
-      } else {
-        setQuote(null)
-      }
-
-      Promise.allSettled([
-        analyticsApi.getMonteCarlo(symbol, 200, 7),
-        marketApi.getHistorical(symbol, '3mo'),
-      ]).then(([mcRes, histRes]) => {
-        if (mcRes.status === 'fulfilled') setMcData(mcRes.value.data)
-        else setMcData(null)
-        if (histRes.status === 'fulfilled') setHistData(histRes.value.data?.data ?? histRes.value.data ?? [])
-        else setHistData([])
-      })
-    } finally {
-      setLoading(false)
-    }
+        setPageError(getErrorMessage(error, 'No predictions are available for this asset right now.'))
+      }),
+    )
+    ifCurrent(setLoading)(false)
   }
 
   useEffect(() => {
+    setWorkspace(null)
+    setQuote(null)
+    setMcData(null)
+    setHistData([])
+    setNotice('')
     fetchPredictions(asset)
+    return () => { latestRequest.current += 1 }
   }, [asset])
 
   const handleRetrain = async (modelKey = activeModel) => {
@@ -343,13 +341,15 @@ export default function PredictPage() {
 
     setTrainingModel(modelKey)
     setPageError('')
+    setNotice('')
     try {
       if (modelKey === 'lightgbm') {
         await scannerApi.trainSymbol(asset)
+        await fetchPredictions(asset, { force: true })
       } else {
         await adminApi.trainModel(asset, { model_key: modelKey })
+        setNotice(`${MODEL_META[modelKey].label} training for ${asset} is queued. It runs in the background; press Refresh once it has finished.`)
       }
-      await fetchPredictions(asset)
     } catch (error) {
       setPageError(getErrorMessage(error, `Failed to retrain ${asset}.`))
     } finally {
@@ -382,7 +382,7 @@ export default function PredictPage() {
 
         <div className="flex flex-wrap items-center gap-3">
           <AssetSelector value={asset} onChange={setAsset} />
-          <button onClick={() => fetchPredictions(asset)} className="btn-ghost" disabled={loading}>
+          <button onClick={() => { setNotice(''); fetchPredictions(asset, { force: true }) }} className="btn-ghost" disabled={loading}>
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             Refresh
           </button>
@@ -459,6 +459,13 @@ export default function PredictPage() {
           />
         ))}
       </div>
+
+      {notice && (
+        <div className="flex items-start gap-2 rounded-lg border border-accent-blue/30 bg-accent-blue/10 px-4 py-3 text-sm text-gray-200">
+          <Info className="mt-0.5 h-4 w-4 flex-shrink-0" />
+          <span>{notice}</span>
+        </div>
+      )}
 
       {pageError && (
         <div className="flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
@@ -541,12 +548,15 @@ export default function PredictPage() {
                 <div className="card">
                   <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
                     <Sparkles className="h-4 w-4 text-accent-blue" />
-                    Uncertainty Band
+                    Likely Range
                   </h2>
+                  <p className="mt-1 text-xs text-gray-500">
+                    About 9 in 10 closes should land inside it, based on recent volatility and model uncertainty.
+                  </p>
                   <div className="mt-4 space-y-3">
                     {[
                       { label: 'Lower bound', value: activePayload.uncertainty.lower },
-                      { label: 'Median forecast', value: activePayload.uncertainty.median },
+                      { label: 'Forecast', value: activePayload.uncertainty.median },
                       { label: 'Upper bound', value: activePayload.uncertainty.upper },
                     ].map((row) => (
                       <div key={row.label} className="rounded-xl bg-surface-hover px-4 py-3">
