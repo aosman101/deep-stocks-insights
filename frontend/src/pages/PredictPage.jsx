@@ -373,6 +373,7 @@ export default function PredictPage() {
   const activePayload = modelsByKey[activeModel]
   const activePrediction = activePayload?.prediction
   const activeModelMeta = MODEL_META[activeModel] ?? MODEL_META.lightgbm
+  const ActiveModelIcon = activeModelMeta.icon
   const currentPrice = quote?.price ?? activePrediction?.current_price ?? workspace?.current_price
   const isUp = activePrediction?.predicted_change_pct >= 0
 

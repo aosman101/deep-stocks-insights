@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react'
 import api, { adminApi, scannerApi } from '../services/api'
 import { useToast } from '../context/ToastContext'
 import LoadingSpinner from '../components/ui/LoadingSpinner'
-import { LSTM_FEATURED_SYMBOLS } from '../lib/predictConfig'
 import {
   ShieldCheck, Users, Cpu, RefreshCw, Trash2,
   UserCheck, UserX, ChevronDown, Play, CheckCircle2, XCircle,
@@ -62,7 +61,8 @@ function UserRow({ user, onToggle, onDelete, onChangeRole }) {
   )
 }
 
-function TrainingPanel() {
+/** `deepAssets` is empty unless the optional N-HiTS and TFT models are switched on. */
+function TrainingPanel({ deepAssets = [] }) {
   const [training,  setTraining]  = useState(false)
   const [trainMsg,  setTrainMsg]  = useState('')
   const [assetType, setAssetType] = useState('all')
@@ -88,13 +88,15 @@ function TrainingPanel() {
       </h2>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+        {deepAssets.length > 0 && (
+          <>
         <div className="bg-surface-hover rounded-xl p-4 border border-surface-border">
           <p className="text-sm font-medium text-white mb-1">N-HiTS Models</p>
           <p className="text-xs text-gray-400 mb-3">
             Featured sequence models across crypto, commodities, and large-cap equities
           </p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {LSTM_FEATURED_SYMBOLS.map(asset => (
+            {deepAssets.map(asset => (
               <TrainAssetButton key={asset} asset={asset} apiCall={() => adminApi.trainModel(asset)} />
             ))}
           </div>
@@ -106,7 +108,7 @@ function TrainingPanel() {
             Train the transformer-style sequence stack on the same featured assets
           </p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {LSTM_FEATURED_SYMBOLS.map(asset => (
+            {deepAssets.map(asset => (
               <TrainAssetButton
                 key={`${asset}-tft`}
                 asset={asset}
@@ -116,6 +118,8 @@ function TrainingPanel() {
             ))}
           </div>
         </div>
+          </>
+        )}
 
         <div className="bg-surface-hover rounded-xl p-4 border border-surface-border">
           <p className="text-sm font-medium text-white mb-1">LightGBM Models</p>
@@ -273,8 +277,8 @@ export default function AdminPage() {
                   if (!model) return null
                   return (
                     <div key={modelKey} className="mt-1">
-                      <p className={`text-sm font-semibold ${model.is_trained ? 'text-green-400' : 'text-yellow-400'}`}>
-                        {modelKey.toUpperCase()}: {model.is_trained ? '✓ Trained' : '⚠ Not trained'}
+                      <p className={`text-sm font-semibold ${model.trained ? 'text-green-400' : 'text-yellow-400'}`}>
+                        {modelKey.toUpperCase()}: {model.trained ? '✓ Trained' : '⚠ Not trained'}
                       </p>
                       {model.version && <p className="text-xs text-gray-600">{model.version}</p>}
                     </div>
@@ -287,7 +291,7 @@ export default function AdminPage() {
       )}
 
       {/* Training panel */}
-      <TrainingPanel />
+      <TrainingPanel deepAssets={Object.keys(health?.models ?? {})} />
 
       {/* User management */}
       <div className="card p-0 overflow-hidden">

@@ -123,19 +123,16 @@ export default function LoginPage() {
               className="mt-8 max-w-lg text-base lg:text-lg text-parchment-dim leading-relaxed animate-rise"
               style={{ animationDelay: '320ms' }}
             >
-              An ensemble of <span className="font-mono text-ember-500">N-HiTS</span>,{' '}
-              <span className="font-mono text-ember-500">LightGBM</span>, and{' '}
-              <span className="font-mono text-ember-500">Temporal Fusion</span> models —
-              wired to macro signals, sentiment feeds, and a paper-trading agent.
-              Equal parts research desk and trading terminal.
+              See how far markets could move, what is happening in the world, and which
+              ways of earning online add up. One research desk for you and your AI agent.
             </p>
 
             {/* Stat row */}
             <div className="mt-12 grid grid-cols-3 gap-6 max-w-lg animate-rise" style={{ animationDelay: '440ms' }}>
               {[
-                { k: 'Models',     v: '07', sub: 'in ensemble' },
-                { k: 'Assets',     v: '48', sub: 'tracked live' },
-                { k: 'Latency',    v: '30s', sub: 'stream push' },
+                { k: 'Assets',     v: '50', sub: 'built in' },
+                { k: 'Forecasts',  v: '7d', sub: 'ahead' },
+                { k: 'Ideas',      v: '12', sub: 'to earn online' },
               ].map(s => (
                 <div key={s.k} className="border-l border-surface-border pl-4">
                   <div className="eyebrow">{s.k}</div>

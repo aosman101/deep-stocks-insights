@@ -215,7 +215,7 @@ export default function ComparisonPage() {
             Model Benchmarking
           </h1>
           <p className="mt-0.5 text-sm text-gray-400">
-            Walk-forward scores for N-HiTS, LightGBM, and the combined ensemble.
+            How well each model has guessed the direction, against using no model.
           </p>
         </div>
 
@@ -294,7 +294,7 @@ export default function ComparisonPage() {
           </div>
 
           <div className="grid gap-4 lg:grid-cols-3">
-            {Object.entries(METHOD_META).map(([key]) => (
+            {Object.keys(METHOD_META).filter((key) => methods[key]).map((key) => (
               <MethodCard
                 key={key}
                 methodKey={key}
