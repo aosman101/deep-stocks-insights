@@ -299,5 +299,8 @@ async def asset_direction(asset: str) -> dict:
         "note": "A direction is shown only where that model beat plain guessing for this asset on unseen prices.",
     }
     if trend and not trend_check["passed"]:
-        result["trend"]["hidden_reason"] = "No proven edge for this asset, so the direction is hidden."
+        result["trend"]["hidden_reason"] = (
+            "No proven edge for this asset, so the direction is hidden." if trend_check["status"] == "no_edge"
+            else f"{trend_check['reason']} The direction stays hidden until it passes."
+        )
     return result

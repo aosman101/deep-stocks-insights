@@ -208,8 +208,12 @@ export default function ComparisonPage() {
   const comparisonRows = activeMethod?.comparison ?? accuracy?.comparison ?? []
   const activeMeta = METHOD_META[selectedMethod] ?? METHOD_META.ensemble
   const ActiveMethodIcon = activeMeta.icon
-  const beatsGuessing = accuracy?.baseline != null
-    && methods[accuracy.best_method]?.directional_accuracy > accuracy.baseline.always_up_accuracy
+  // Guessing "up" every day is easy to beat in a falling market, so compare with the
+  // better of always up and always down, as the weekly direction tests do.
+  const upShare = accuracy?.baseline?.always_up_accuracy
+  const bestGuess = upShare != null ? Math.max(upShare, 100 - upShare) : null
+  const bestGuessName = upShare != null && upShare < 50 ? '“down”' : '“up”'
+  const beatsGuessing = bestGuess != null && methods[accuracy.best_method]?.directional_accuracy > bestGuess
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -260,7 +264,7 @@ export default function ComparisonPage() {
             <div className="card bg-gradient-to-br from-surface-card via-surface-card to-accent-blue/5">
               <p className="text-xs font-medium uppercase tracking-wider text-gray-500">Leaderboard</p>
               <h2 className="mt-3 text-2xl font-bold text-white">
-                {accuracy.best_method_label ? `${accuracy.best_method_label} on ${asset}: ${beatsGuessing ? 'better than guessing “up”' : 'no better than guessing “up”'}` : 'No model benchmark available'}
+                {accuracy.best_method_label ? `${accuracy.best_method_label} on ${asset}: ${beatsGuessing ? 'better' : 'no better'} than always guessing ${bestGuessName}` : 'No model benchmark available'}
               </h2>
               <p className="mt-2 max-w-2xl text-sm text-gray-400">
                 {accuracy.best_method_label
@@ -271,7 +275,8 @@ export default function ComparisonPage() {
                 {accuracy.baseline ? (
                   <>
                     Without any model over the same {accuracy.baseline.total_predictions} sessions: always guessing “up” is
-                    right {accuracy.baseline.always_up_accuracy}% of the time, and assuming no change has a typical error
+                    right {accuracy.baseline.always_up_accuracy}% of the time, “down”{' '}
+                    {(100 - accuracy.baseline.always_up_accuracy).toFixed(2)}%, and assuming no change has a typical error
                     of ${accuracy.baseline.no_change_mae.toFixed(2)}. A model only adds value if it beats these.
                     <br />
                   </>
@@ -318,7 +323,7 @@ export default function ComparisonPage() {
                   label="Directional Accuracy"
                   value={activeMethod.directional_accuracy != null ? `${activeMethod.directional_accuracy}%` : '—'}
                   sub={`${activeMethod.correct_directions}/${activeMethod.verified} correct`}
-                  tone={activeMethod.directional_accuracy > (accuracy.baseline?.always_up_accuracy ?? 50) ? 'good' : 'bad'}
+                  tone={activeMethod.directional_accuracy > (bestGuess ?? 50) ? 'good' : 'bad'}
                 />
                 <MetricBox
                   label="RMSE"
