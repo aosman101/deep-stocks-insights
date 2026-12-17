@@ -442,12 +442,15 @@ def model_performance(
     """
     asset = _validate_asset(asset)
 
+    # Only the columns needed: loading full rows gets slow as the history grows.
     verified = (
-        db.query(Prediction)
-        .filter(
-            Prediction.asset == asset,
-            Prediction.actual_close.isnot(None),
+        db.query(
+            Prediction.model_key,
+            Prediction.predicted_close,
+            Prediction.actual_close,
+            Prediction.was_correct_direction,
         )
+        .filter(Prediction.asset == asset, Prediction.actual_close.isnot(None))
         .all()
     )
 
@@ -459,37 +462,28 @@ def model_performance(
         }
 
     import numpy as np
-    errors = [abs(p.predicted_close - p.actual_close) for p in verified]
-    pct_errors = [abs(p.predicted_close - p.actual_close) / p.actual_close * 100 for p in verified]
-    correct = sum(1 for p in verified if p.was_correct_direction)
 
-    mae = float(np.mean(errors))
-    rmse = float(np.sqrt(np.mean([e**2 for e in errors])))
-    mape = float(np.mean(pct_errors))
-    da = float(correct / len(verified) * 100)
-
-    by_model = {}
-    for model_key in sorted({(p.model_key or "nhits") for p in verified}):
-        model_rows = [p for p in verified if (p.model_key or "nhits") == model_key]
-        model_errors = [abs(p.predicted_close - p.actual_close) for p in model_rows]
-        model_pct_errors = [abs(p.predicted_close - p.actual_close) / p.actual_close * 100 for p in model_rows]
-        model_correct = sum(1 for p in model_rows if p.was_correct_direction)
-        by_model[model_key] = {
-            "total_predictions": len(model_rows),
-            "mae": round(float(np.mean(model_errors)), 4),
-            "rmse": round(float(np.sqrt(np.mean([e**2 for e in model_errors]))), 4),
-            "mape": round(float(np.mean(model_pct_errors)), 4),
-            "directional_accuracy": round(float(model_correct / len(model_rows) * 100), 2),
+    def score(rows) -> dict:
+        predicted = np.array([row.predicted_close for row in rows], dtype=float)
+        actual = np.array([row.actual_close for row in rows], dtype=float)
+        errors = np.abs(predicted - actual)
+        correct = sum(1 for row in rows if row.was_correct_direction)
+        return {
+            "total_predictions": len(rows),
+            "mae": round(float(errors.mean()), 4),
+            "rmse": round(float(np.sqrt((errors ** 2).mean())), 4),
+            "mape": round(float((errors / actual).mean() * 100), 4),
+            "directional_accuracy": round(correct / len(rows) * 100, 2),
         }
+
+    grouped: dict = {}
+    for row in verified:
+        grouped.setdefault(row.model_key or "nhits", []).append(row)
 
     return {
         "asset": asset,
-        "total_predictions": len(verified),
-        "correct_directions": correct,
-        "mae": round(mae, 4),
-        "rmse": round(rmse, 4),
-        "mape": round(mape, 4),
-        "directional_accuracy": round(da, 2),
-        "by_model": by_model,
+        **score(verified),
+        "correct_directions": sum(1 for row in verified if row.was_correct_direction),
+        "by_model": {model_key: score(rows) for model_key, rows in sorted(grouped.items())},
         "computed_at": datetime.utcnow(),
     }

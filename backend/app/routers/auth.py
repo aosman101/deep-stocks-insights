@@ -9,8 +9,6 @@ Auth Router — /api/auth
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
-from slowapi import Limiter
-from slowapi.util import get_remote_address
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -19,9 +17,9 @@ from app.schemas.auth import TokenResponse, RegisterRequest
 from app.schemas.user import UserResponse, PasswordChangeRequest, ProfileUpdateRequest
 from app.core.security import hash_password, verify_password, create_access_token
 from app.core.dependencies import get_current_active_user
+from app.core.rate_limit import limiter
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
-limiter = Limiter(key_func=get_remote_address)
 
 
 @router.post("/login", response_model=TokenResponse)

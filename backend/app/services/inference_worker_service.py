@@ -21,11 +21,13 @@ _job_queue: Optional[asyncio.PriorityQueue] = None
 _worker_tasks: list[asyncio.Task] = []
 _jobs: Dict[str, Dict] = {}
 _job_sequence = itertools.count()
+MAX_FINISHED_JOBS = 100
+_PRIVATE_JOB_FIELDS = {"future", "signature", "priority"}
 
 
 def _job_payload(job_id: str) -> Dict:
     job = _jobs[job_id]
-    public = {k: v for k, v in job.items() if k not in {"future"}}
+    public = {k: v for k, v in job.items() if k not in _PRIVATE_JOB_FIELDS}
     return public
 
 
@@ -50,7 +52,33 @@ async def _run_async_callable(func, *args, **kwargs):
     Execute an async callable in a worker thread with its own event loop so
     model loading/inference does not monopolise the main FastAPI event loop.
     """
-    return await asyncio.to_thread(lambda: asyncio.run(func(*args, **kwargs)))
+
+    async def call():
+        from app.services.market_service import close_shared_client
+
+        try:
+            return await func(*args, **kwargs)
+        finally:
+            await close_shared_client()   # this loop ends here, so must its connections
+
+    return await asyncio.to_thread(lambda: asyncio.run(call()))
+
+
+def _prune_finished_jobs():
+    """Finished jobs keep their full result, so only the most recent ones stay in memory."""
+    finished = [job_id for job_id, job in _jobs.items() if job["completed_at"]]
+    for job_id in finished[:-MAX_FINISHED_JOBS]:
+        _jobs.pop(job_id, None)
+
+
+def _find_pending_job(signature: tuple, priority: int) -> Optional[str]:
+    """An unfinished job that already does this work at least as soon."""
+    for job_id, job in _jobs.items():
+        if job["signature"] != signature:
+            continue
+        if job["status"] == "running" or (job["status"] == "queued" and job["priority"] <= priority):
+            return job_id
+    return None
 
 
 def _priority_for_source(trigger_source: str) -> int:
@@ -107,8 +135,18 @@ async def submit_prediction_refresh(
     asset = asset.upper()
     normalized_models = _normalize_model_keys(asset, model_keys)
     loop = asyncio.get_running_loop()
-    job_id = f"infer_{uuid4().hex[:20]}"
     priority = _priority_for_source(trigger_source)
+    signature = (asset, tuple(sorted(normalized_models)), include_analytics, persist)
+    pending = _find_pending_job(signature, priority)
+    if pending:
+        return pending
+
+    _prune_finished_jobs()
+    job_id = f"infer_{uuid4().hex[:20]}"
+    future = loop.create_future()
+    # Background jobs have nobody waiting; reading the exception avoids asyncio's
+    # "exception was never retrieved" noise. The worker has already logged it.
+    future.add_done_callback(lambda done: done.cancelled() or done.exception())
     _jobs[job_id] = {
         "job_id": job_id,
         "asset": asset,
@@ -124,7 +162,9 @@ async def submit_prediction_refresh(
         "worker": None,
         "result": None,
         "error": None,
-        "future": loop.create_future(),
+        "future": future,
+        "signature": signature,
+        "priority": priority,
     }
     await _job_queue.put((priority, next(_job_sequence), job_id))
     return job_id
@@ -134,7 +174,9 @@ async def wait_for_inference_job(job_id: str, timeout_seconds: Optional[float] =
     job = _jobs.get(job_id)
     if job is None:
         raise KeyError(job_id)
-    return await asyncio.wait_for(job["future"], timeout=timeout_seconds)
+    # Shielded: several requests can wait on one job, and one timing out must not
+    # cancel it for the others.
+    return await asyncio.wait_for(asyncio.shield(job["future"]), timeout=timeout_seconds)
 
 
 async def request_prediction_refresh(
@@ -155,7 +197,7 @@ async def request_prediction_refresh(
         trigger_source=trigger_source,
         persist=persist,
     )
-    result = await wait_for_inference_job(job_id, timeout_seconds=timeout_seconds)
+    result = dict(await wait_for_inference_job(job_id, timeout_seconds=timeout_seconds))
     result["job_id"] = job_id
     return result
 
@@ -168,7 +210,7 @@ def get_inference_job(job_id: str) -> Optional[Dict]:
 
 def list_inference_jobs(limit: int = 50) -> list[Dict]:
     rows = sorted(_jobs.values(), key=lambda item: item["created_at"], reverse=True)
-    return [{k: v for k, v in row.items() if k != "future"} for row in rows[:limit]]
+    return [{k: v for k, v in row.items() if k not in _PRIVATE_JOB_FIELDS} for row in rows[:limit]]
 
 
 async def queue_priority_asset_refreshes(
@@ -227,14 +269,12 @@ async def _worker_loop(worker_id: int):
 
 
 async def _run_job(job: Dict) -> Dict:
-    from app.services.market_service import warm_market_data
     from app.services.prediction_record_service import persist_analytics_response, persist_model_response
     from app.services.prediction_service import (
         run_analytics_prediction,
         run_ensemble_prediction,
         run_lightgbm_model_prediction,
         run_multi_horizon_prediction,
-        warm_prediction_runtime,
     )
     from app.services.runtime_snapshot_service import store_analytics_snapshot
 
@@ -245,19 +285,14 @@ async def _run_job(job: Dict) -> Dict:
     trigger_source = job["trigger_source"]
     persist = job["persist"]
 
-    await _run_async_callable(warm_market_data, asset)
-    await _run_async_callable(
-        warm_prediction_runtime,
-        asset,
-        model_keys=model_keys + (["analytics"] if include_analytics else []),
-    )
-
     db = SessionLocal()
     try:
         runs = []
-        for model_key in model_keys:
+        # The ensemble goes last so it can reuse the other models' predictions.
+        components: Dict[str, Dict] = {}
+        for model_key in sorted(model_keys, key=lambda key: key == "ensemble"):
             if model_key == "ensemble":
-                payload = await _run_async_callable(run_ensemble_prediction, asset)
+                payload = await _run_async_callable(run_ensemble_prediction, asset, components=components)
             elif model_key == "lightgbm":
                 payload = await _run_async_callable(run_lightgbm_model_prediction, asset)
             elif model_key in {"nhits", "tft"}:
@@ -265,8 +300,11 @@ async def _run_job(job: Dict) -> Dict:
             else:
                 continue
 
+            components[model_key] = payload
+
             if persist and payload.get("status") == "ok":
-                payload = persist_model_response(
+                payload = await asyncio.to_thread(
+                    persist_model_response,
                     db,
                     payload,
                     user_id=user_id,
@@ -279,7 +317,8 @@ async def _run_job(job: Dict) -> Dict:
             if "error" not in analytics_payload:
                 store_analytics_snapshot(asset, analytics_payload)
             if persist and "error" not in analytics_payload:
-                analytics_payload = persist_analytics_response(
+                analytics_payload = await asyncio.to_thread(
+                    persist_analytics_response,
                     db,
                     analytics_payload,
                     user_id=user_id,

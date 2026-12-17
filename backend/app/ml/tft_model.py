@@ -172,7 +172,7 @@ class DeepStockTFT:
                     verbose=1,
                 ),
             ],
-            verbose=1,
+            verbose=0,
             shuffle=False,
         )
 
@@ -198,7 +198,12 @@ class DeepStockTFT:
         if self.model is None or not self.is_trained:
             raise RuntimeError(f"Model [{self.asset}] is not trained.")
 
-        preds = np.array([self.model(X, training=True).numpy() for _ in range(n_samples)])
+        # One batch of repeated windows. Keras draws an independent dropout mask for
+        # every row, so this equals n_samples separate passes at a fraction of the cost.
+        batch = np.repeat(np.asarray(X, dtype=np.float32), n_samples, axis=0)
+        preds = self.model(batch, training=True).numpy()
+        preds = preds.reshape(len(X), n_samples, -1).swapaxes(0, 1)
+
         mean_pred = preds.mean(axis=0)
         lower = np.percentile(preds, 5, axis=0)
         upper = np.percentile(preds, 95, axis=0)
@@ -212,7 +217,9 @@ class DeepStockTFT:
 
     def save(self):
         os.makedirs(self.save_dir, exist_ok=True)
-        self.model.save_weights(self._weights_path())
+        tmp_path = os.path.join(self.save_dir, f".tmp_tft_{self.asset.lower()}.weights.h5")
+        self.model.save_weights(tmp_path)
+        os.replace(tmp_path, self._weights_path())
         with open(self._meta_path(), "w") as handle:
             handle.write(self.version)
         logger.info(f"[{self.asset}] Saved TFT weights -> {self._weights_path()}")
@@ -248,26 +255,38 @@ class DeepStockTFT:
 _model_registry: Dict[str, DeepStockTFT] = {}
 
 
-def get_model(asset: str, save_dir: str = "./models", n_features: Optional[int] = None) -> DeepStockTFT:
+def create_model(asset: str, n_features: Optional[int] = None) -> "DeepStockTFT":
+    """A new, untrained TFT instance configured from the app settings."""
+    from app.config import settings
+    from app.ml.preprocessing import ENHANCED_FEATURES
+
+    asset = asset.upper()
+    return DeepStockTFT(
+        asset=asset,
+        lookback=settings.MODEL_LOOKBACK_WINDOW,
+        n_features=n_features or len(ENHANCED_FEATURES),
+        hidden_dim=settings.MODEL_TFT_HIDDEN_DIM,
+        num_heads=settings.MODEL_TFT_HEADS,
+        ff_dim=settings.MODEL_TFT_FF_DIM,
+        blocks=settings.MODEL_TFT_BLOCKS,
+        dropout=settings.MODEL_DROPOUT,
+        learning_rate=settings.MODEL_LEARNING_RATE,
+        batch_size=settings.MODEL_BATCH_SIZE,
+        save_dir=settings.MODEL_SAVE_PATH,
+    )
+
+
+def get_model(asset: str, n_features: Optional[int] = None) -> "DeepStockTFT":
+    """The serving TFT model for an asset, loaded from disk on first use."""
     asset = asset.upper()
     if asset not in _model_registry:
-        from app.config import settings
-        from app.ml.preprocessing import ENHANCED_FEATURES
-
-        model = DeepStockTFT(
-            asset=asset,
-            lookback=settings.MODEL_LOOKBACK_WINDOW,
-            n_features=n_features or len(ENHANCED_FEATURES),
-            hidden_dim=settings.MODEL_TFT_HIDDEN_DIM,
-            num_heads=settings.MODEL_TFT_HEADS,
-            ff_dim=settings.MODEL_TFT_FF_DIM,
-            blocks=settings.MODEL_TFT_BLOCKS,
-            dropout=settings.MODEL_DROPOUT,
-            learning_rate=settings.MODEL_LEARNING_RATE,
-            batch_size=settings.MODEL_BATCH_SIZE,
-            save_dir=settings.MODEL_SAVE_PATH,
-        )
+        model = create_model(asset, n_features)
         model.build()
         model.load()
         _model_registry[asset] = model
     return _model_registry[asset]
+
+
+def set_model(asset: str, model: "DeepStockTFT"):
+    """Make a newly trained model the serving one."""
+    _model_registry[asset.upper()] = model

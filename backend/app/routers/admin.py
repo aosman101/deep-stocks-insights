@@ -15,6 +15,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.database import get_db
 from app.models.user import User
 from app.models.prediction import Prediction
@@ -217,52 +218,44 @@ def get_inference_job_status(
 
 @router.get("/model-status")
 def model_status(_: User = Depends(get_current_admin)):
-    """Report training status for each asset model."""
-    from app.ml.nhits_model import get_model as get_nhits_model
-    from app.ml.tft_model import get_model as get_tft_model
+    """
+    Report training status for each asset model. Read from disk: building every network
+    just to describe it took a long time and kept dozens of them in memory.
+    """
     from app.services.asset_registry import ALL_ASSETS, NHITS_FEATURED, TFT_FEATURED
     from app.services.inference_worker_service import list_inference_jobs
     from app.services.model_output_service import get_model_disk_status
     from app.services.training_job_service import list_training_jobs
 
+    architecture = {
+        "nhits": {
+            "lookback": settings.MODEL_LOOKBACK_WINDOW,
+            "pooling_levels": [int(level) for level in settings.MODEL_NHITS_POOLING.split(",") if level.strip()],
+            "hidden_dim": settings.MODEL_NHITS_HIDDEN_DIM,
+            "mlp_layers": settings.MODEL_NHITS_MLP_LAYERS,
+            "dropout": settings.MODEL_DROPOUT,
+        },
+        "tft": {
+            "lookback": settings.MODEL_LOOKBACK_WINDOW,
+            "hidden_dim": settings.MODEL_TFT_HIDDEN_DIM,
+            "num_heads": settings.MODEL_TFT_HEADS,
+            "ff_dim": settings.MODEL_TFT_FF_DIM,
+            "blocks": settings.MODEL_TFT_BLOCKS,
+            "dropout": settings.MODEL_DROPOUT,
+        },
+        "lightgbm": {},
+    }
+    supported = {"nhits": NHITS_FEATURED, "tft": TFT_FEATURED, "lightgbm": ALL_ASSETS}
+
     status_report = {asset: {} for asset in sorted(ALL_ASSETS)}
-
-    for asset in sorted(NHITS_FEATURED):
-        model = get_nhits_model(asset)
-        status_report[asset]["nhits"] = {
-            "is_trained": model.is_trained,
-            "version": model.version,
-            "lookback": model.lookback,
-            "pooling_levels": list(model.pooling_levels),
-            "hidden_dim": model.hidden_dim,
-            "mlp_layers": model.mlp_layers,
-            "dropout": model.dropout,
-        }
-
-    for asset in sorted(TFT_FEATURED):
-        model = get_tft_model(asset)
-        status_report[asset] = {
-            **status_report.get(asset, {}),
-            "tft": {
-                "is_trained": model.is_trained,
-                "version": model.version,
-                "lookback": model.lookback,
-                "hidden_dim": model.hidden_dim,
-                "num_heads": model.num_heads,
-                "ff_dim": model.ff_dim,
-                "blocks": model.blocks,
-                "dropout": model.dropout,
-            },
-        }
-    for asset in sorted(ALL_ASSETS):
-        lgbm_status = get_model_disk_status(asset, "lightgbm")
-        status_report[asset] = {
-            **status_report.get(asset, {}),
-            "lightgbm": {
-                "is_trained": lgbm_status["trained"],
-                "version": lgbm_status["version"],
-            },
-        }
+    for model_key, assets in supported.items():
+        for asset in sorted(assets):
+            disk = get_model_disk_status(asset, model_key)
+            status_report[asset][model_key] = {
+                "is_trained": disk["trained"],
+                "version": disk["version"],
+                **architecture[model_key],
+            }
     return {
         "models": status_report,
         "training_jobs": list_training_jobs()[:25],

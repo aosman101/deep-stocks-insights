@@ -41,7 +41,8 @@ def _is_fresh(key: str) -> bool:
 # ── FRED series we care about ─────────────────────────────────
 FRED_SERIES = {
     "fed_funds_rate":   {"id": "DFF",       "label": "Fed Funds Rate",        "unit": "%"},
-    "cpi":              {"id": "CPIAUCSL",  "label": "CPI (YoY Inflation)",    "unit": "index"},
+    "cpi":              {"id": "CPIAUCSL",  "label": "CPI Index",              "unit": "index"},
+    "cpi_yoy":          {"id": "CPIAUCSL",  "label": "CPI YoY",                "unit": "%", "units": "pc1"},
     "treasury_10y":     {"id": "GS10",      "label": "10-Year Treasury Yield", "unit": "%"},
     "usd_index":        {"id": "DTWEXBGS",  "label": "US Dollar Index",        "unit": "index"},
     "gdp":              {"id": "GDP",       "label": "Real GDP",               "unit": "USD bn"},
@@ -52,7 +53,9 @@ FRED_SERIES = {
 FRED_BASE = "https://api.stlouisfed.org/fred/series/observations"
 
 
-async def _fetch_fred_series(series_id: str, api_key: Optional[str] = None) -> Optional[float]:
+async def _fetch_fred_series(
+    series_id: str, api_key: Optional[str] = None, units: Optional[str] = None
+) -> Optional[float]:
     """
     Fetch the latest observation for a FRED series.
     Returns the most recent value, or None on failure.
@@ -64,6 +67,8 @@ async def _fetch_fred_series(series_id: str, api_key: Optional[str] = None) -> O
         "limit": 5,
         "file_type": "json",
     }
+    if units:
+        params["units"] = units   # e.g. "pc1": percent change from a year ago
     if api_key:
         params["api_key"] = api_key
     else:
@@ -121,9 +126,8 @@ async def _fetch_fred_history(series_id: str, limit: int = 24, api_key: Optional
 
 async def _fallback_macro() -> Dict:
     """
-    Fallback macro values when FRED is unavailable (no API key).
-    Uses publicly available approximate current values.
-    These are refreshed each startup — replace with FRED once you have a key.
+    Fixed example values for when FRED is unavailable (no API key). They are not
+    current: the dashboard labels them as examples and no insight is drawn from them.
     """
     logger.info("Using fallback macro data (add FRED_API_KEY to .env for live data)")
     return {
@@ -254,7 +258,7 @@ async def get_macro_snapshot(fred_api_key: Optional[str] = None) -> Dict:
     macro_data: Dict = {}
     if fred_api_key and fred_api_key not in ("", "your-fred-api-key-here"):
         tasks = {
-            name: asyncio.create_task(_fetch_fred_series(info["id"], fred_api_key))
+            name: asyncio.create_task(_fetch_fred_series(info["id"], fred_api_key, info.get("units")))
             for name, info in FRED_SERIES.items()
         }
         for name, task in tasks.items():
@@ -283,7 +287,9 @@ async def get_macro_snapshot(fred_api_key: Optional[str] = None) -> Dict:
 
     # Derived insight for Gold and BTC
     macro_data["fear_greed"] = fear_greed
-    macro_data["insights"] = _generate_macro_insights(macro_data, fear_greed)
+    live = {name: item for name, item in macro_data.items() if item.get("source") == "FRED"}
+    macro_data["insights"] = _generate_macro_insights(live, fear_greed)
+    macro_data["live_series"] = sorted(live)
     macro_data["updated_at"] = datetime.utcnow().isoformat()
 
     _cache[cache_key] = {"data": macro_data, "fetched_at": datetime.utcnow()}
@@ -365,7 +371,7 @@ def _generate_macro_insights(macro: Dict, fear_greed: Dict) -> List[Dict]:
 
     # Fear & Greed → BTC
     fg = fear_greed.get("value")
-    if fg is not None:
+    if fg is not None and fear_greed.get("source") != "fallback":
         insights.append({
             "title": f"BTC Sentiment: {fear_greed.get('label', '')}",
             "body": fear_greed.get("description", ""),

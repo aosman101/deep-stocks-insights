@@ -444,35 +444,28 @@ def compute_indicator_series(df: pd.DataFrame) -> list[Dict]:
     bb_upper_s, _, bb_lower_s, _, _ = bollinger_bands(close)
     obv_s = obv(close, vol)
 
-    def _safe_val(series, i):
-        v = series.iloc[i]
-        if pd.notna(v) and np.isfinite(v):
-            return round(float(v), 6)
-        return None
-
-    records = []
-    for i, row in df.reset_index(drop=True).iterrows():
-        record = {
-            "timestamp": row["timestamp"],
-            "sma_20": _safe_val(sma20_s, i),
-            "sma_50": _safe_val(sma50_s, i),
-            "ema_20": _safe_val(ema20_s, i),
-            "rsi_14": _safe_val(rsi14_s, i),
-            "stoch_k": _safe_val(stoch_k_s, i),
-            "stoch_d": _safe_val(stoch_d_s, i),
-            "macd": _safe_val(macd_line, i),
-            "macd_signal": _safe_val(macd_sig, i),
-            "macd_histogram": _safe_val(macd_hist, i),
-            "adx_14": _safe_val(adx14_s, i),
-            "plus_di": _safe_val(plus_di_s, i),
-            "minus_di": _safe_val(minus_di_s, i),
-            "atr_14": _safe_val(atr14_s, i),
-            "williams_r": _safe_val(wr_s, i),
-            "cci_20": _safe_val(cci20_s, i),
-            "bb_upper": _safe_val(bb_upper_s, i),
-            "bb_lower": _safe_val(bb_lower_s, i),
-            "obv": _safe_val(obv_s, i),
-        }
-        records.append(record)
-
-    return records
+    columns = {
+        "sma_20": sma20_s,
+        "sma_50": sma50_s,
+        "ema_20": ema20_s,
+        "rsi_14": rsi14_s,
+        "stoch_k": stoch_k_s,
+        "stoch_d": stoch_d_s,
+        "macd": macd_line,
+        "macd_signal": macd_sig,
+        "macd_histogram": macd_hist,
+        "adx_14": adx14_s,
+        "plus_di": plus_di_s,
+        "minus_di": minus_di_s,
+        "atr_14": atr14_s,
+        "williams_r": wr_s,
+        "cci_20": cci20_s,
+        "bb_upper": bb_upper_s,
+        "bb_lower": bb_lower_s,
+        "obv": obv_s,
+    }
+    frame = pd.DataFrame({name: np.asarray(series, dtype=float) for name, series in columns.items()})
+    frame = frame.replace([np.inf, -np.inf], np.nan).round(6).astype(object)
+    frame = frame.where(frame.notna(), None)
+    frame.insert(0, "timestamp", [stamp.isoformat() for stamp in df["timestamp"]])
+    return frame.to_dict("records")

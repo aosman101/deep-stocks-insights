@@ -7,15 +7,17 @@ Market Router — /api/market
   GET /position-size            — position sizing calculator
 """
 
+import asyncio
 import logging
-from fastapi import APIRouter, Depends, HTTPException, Query
+
+import pandas as pd
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic_core import to_json
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.price_cache import LiveQuote
-from app.schemas.market import (
-    LiveQuoteResponse, HistoricalDataResponse, OHLCVPoint,
-)
+from app.schemas.market import HistoricalDataResponse, LiveQuoteResponse
 from app.services.asset_registry import get_asset
 from app.services.risk_service import position_size_advice
 from app.core.dependencies import get_current_active_user
@@ -37,6 +39,24 @@ def _validate_asset(asset: str) -> str:
     return asset
 
 
+def _json_column(series: pd.Series, decimals: int = 8) -> list:
+    values = pd.to_numeric(series, errors="coerce").round(decimals).astype(object)
+    return values.where(values.notna(), None).tolist()
+
+
+def _history_json(df: pd.DataFrame, asset: str, interval: str, period: str) -> Response:
+    """The HistoricalDataResponse schema as JSON bytes."""
+    stamps = pd.to_datetime(df["timestamp"], utc=True).dt.strftime("%Y-%m-%dT%H:%M:%SZ").tolist()
+    names = ("open", "high", "low", "close", "volume")
+    columns = [_json_column(df[name]) for name in names]
+    points = [
+        {"timestamp": stamp, **dict(zip(names, values)), "change_pct": None}
+        for stamp, *values in zip(stamps, *columns)
+    ]
+    body = {"asset": asset, "interval": interval, "period": period, "count": len(points), "data": points}
+    return Response(content=to_json(body), media_type="application/json")
+
+
 # ─────────────────────────────────────────────────────────────
 #  Live Quote
 # ─────────────────────────────────────────────────────────────
@@ -48,11 +68,13 @@ async def live_quote(
     _: User = Depends(get_current_active_user),
 ):
     """Fetch the latest live price quote for a supported asset."""
-    from app.services.market_service import get_live_quote, upsert_live_quote
+    from app.services.market_service import get_live_quote, quote_is_valid, upsert_live_quote
 
     asset = _validate_asset(asset)
     try:
         quote = await get_live_quote(asset)
+        if not quote_is_valid(quote):
+            raise ValueError("the data provider returned no price")
         upsert_live_quote(db, quote)
         return quote
     except Exception as e:
@@ -71,8 +93,7 @@ async def all_quotes(
     _: User = Depends(get_current_active_user),
 ):
     """Fetch live quotes for one or more assets simultaneously."""
-    import asyncio
-    from app.services.market_service import get_live_quote, upsert_live_quote
+    from app.services.market_service import get_live_quote, quote_is_valid, upsert_live_quote
 
     requested_assets = [
         asset.strip().upper()
@@ -87,7 +108,7 @@ async def all_quotes(
     )
     quotes = []
     for asset, result in zip(requested_assets, results):
-        if isinstance(result, Exception):
+        if isinstance(result, Exception) or not quote_is_valid(result):
             logger.error(f"Quote failed for {asset}: {result}")
             cached = db.query(LiveQuote).filter(LiveQuote.asset == asset).first()
             if cached:
@@ -128,23 +149,9 @@ async def historical_data(
         if df.empty:
             raise HTTPException(status_code=404, detail=f"No historical data found for {asset}")
 
-        df = df.tail(limit)
-        points = [
-            OHLCVPoint(
-                timestamp=row["timestamp"],
-                open=row.get("open"),
-                high=row.get("high"),
-                low=row.get("low"),
-                close=float(row["close"]),
-                volume=row.get("volume"),
-                change_pct=row.get("change_pct"),
-            )
-            for _, row in df.iterrows()
-        ]
-        return HistoricalDataResponse(
-            asset=asset, interval=interval, period=period,
-            count=len(points), data=points,
-        )
+        # Built column by column and serialised directly: validating thousands of rows
+        # one at a time took most of a second and held up every other request.
+        return await asyncio.to_thread(_history_json, df.tail(limit), asset, interval, period)
     except HTTPException:
         raise
     except Exception as e:
@@ -181,17 +188,22 @@ async def technical_indicators(
         if df.empty:
             raise HTTPException(status_code=404, detail=f"No data for {asset}")
 
-        summary = compute_indicators(df)
-        summary["asset"] = asset
+        def compute():
+            summary = compute_indicators(df)
+            summary["asset"] = asset
+            body = {
+                **summary,
+                "summary": summary,
+                "series": compute_indicator_series(df),
+                "pivot_points": summary.get("pivot_points"),
+                "fibonacci": summary.get("fibonacci"),
+                "correlation_matrix": compute_correlation_matrix(df),
+            }
+            return Response(
+                content=to_json(body, fallback=str, inf_nan_mode="null"), media_type="application/json"
+            )
 
-        return {
-            **summary,
-            "summary": summary,
-            "series": compute_indicator_series(df),
-            "pivot_points": summary.get("pivot_points"),
-            "fibonacci": summary.get("fibonacci"),
-            "correlation_matrix": compute_correlation_matrix(df),
-        }
+        return await asyncio.to_thread(compute)
     except HTTPException:
         raise
     except Exception as e:
@@ -229,7 +241,7 @@ async def risk_levels(
         if df.empty:
             raise HTTPException(status_code=404, detail=f"No data for {asset}")
 
-        indicators = compute_indicators(df)
+        indicators = await asyncio.to_thread(compute_indicators, df)
         current_price = indicators["current_price"]
         atr = indicators.get("atr_14")
 

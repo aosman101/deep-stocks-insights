@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/analytics", tags=["Analytics (Estimated Predictions)"])
 
-from app.services.asset_registry import ALL_ASSETS
+from app.services.asset_registry import is_crypto
 
 
 def _validate_asset(asset: str) -> str:
@@ -220,22 +220,23 @@ async def monte_carlo_detail(
 
         close = df["close"].astype(float)
         current_price = float(close.iloc[-1])
-        returns = close.pct_change().dropna()
+        returns = np.log(close).diff().dropna()
         mu = float(returns.mean())
         sigma = float(returns.std())
 
-        rng = np.random.default_rng(42)
-        simulated = current_price * np.exp(
-            np.cumsum(rng.normal(mu, sigma, (n_simulations, horizon_days)), axis=1)
-        )
+        def simulate():
+            rng = np.random.default_rng(42)
+            return current_price * np.exp(
+                np.cumsum(rng.normal(mu, sigma, (n_simulations, horizon_days)), axis=1)
+            )
+
+        simulated = await asyncio.to_thread(simulate)
 
         # Percentile paths for fan chart
         percentiles = [5, 10, 25, 50, 75, 90, 95]
-        paths = {
-            f"p{p}": [round(float(np.percentile(simulated[:, d], p)), 2)
-                      for d in range(horizon_days)]
-            for p in percentiles
-        }
+        decimals = 2 if current_price >= 10 else 6
+        bands = np.round(np.percentile(simulated, percentiles, axis=0), decimals)
+        paths = {f"p{p}": band.tolist() for p, band in zip(percentiles, bands)}
 
         final = simulated[:, -1]
         return {
@@ -279,15 +280,13 @@ async def compare_methods(
         from app.services.market_service import get_historical_data
         from app.services.indicators_service import compute_indicators
 
-        actual_predictions = (
-            db.query(Prediction)
-            .filter(Prediction.asset == asset, Prediction.prediction_type == "actual")
-            .order_by(Prediction.created_at.desc())
-            .all()
-        )
+        from app.services.prediction_record_service import latest_prediction_row
+
         latest_by_model = {}
-        for row in actual_predictions:
-            latest_by_model.setdefault(row.model_key or "nhits", row)
+        for model_key in ("ensemble", "nhits", "tft", "lightgbm"):
+            row = latest_prediction_row(db, asset, model_key=model_key, prediction_type="actual")
+            if row is not None:
+                latest_by_model[model_key] = row
         primary_actual = (
             latest_by_model.get("ensemble")
             or latest_by_model.get("nhits")
@@ -296,16 +295,11 @@ async def compare_methods(
         )
 
         # Latest estimated prediction from DB
-        est_pred = (
-            db.query(Prediction)
-            .filter(Prediction.asset == asset, Prediction.prediction_type == "estimated")
-            .order_by(Prediction.created_at.desc())
-            .first()
-        )
+        est_pred = latest_prediction_row(db, asset, model_key="analytics", prediction_type="estimated")
 
         # Current indicators
         df = await get_historical_data(asset, period="1y")
-        indicators = compute_indicators(df) if not df.empty else {}
+        indicators = await asyncio.to_thread(compute_indicators, df) if not df.empty else {}
 
         return {
             "asset": asset,
@@ -394,7 +388,10 @@ async def walk_forward_accuracy(
 
         from app.services.market_service import get_historical_data
 
-        df = await get_historical_data(asset, period=period)
+        # The test window is always the most recent sessions. Shorter periods still load
+        # two years, because the models need history before the window to train on.
+        history_period = period if period in ("2y", "5y", "25y") else "2y"
+        df = await get_historical_data(asset, period=history_period)
         if df.empty or len(df) < 30:
             raise HTTPException(status_code=404, detail="Insufficient data for accuracy analysis")
 
@@ -434,7 +431,8 @@ async def simple_backtest(
         if df.empty or len(df) < 60:
             raise HTTPException(status_code=404, detail="Insufficient data for backtest")
 
-        close = df["close"].astype(float)
+        close = df.set_index(pd.to_datetime(df["timestamp"]))["close"].astype(float)
+        sessions = 365 if is_crypto(asset) else 252   # trading days in a year
 
         sma20 = close.rolling(20).mean()
         sma50 = close.rolling(50).mean()
@@ -444,8 +442,8 @@ async def simple_backtest(
         strat_ret = (position.shift(1) * daily_ret).dropna()
         bh_ret = daily_ret.dropna()
 
-        def annualised_return(rets): return float((1 + rets).prod() ** (252 / len(rets)) - 1) * 100
-        def sharpe(rets): return float(rets.mean() / rets.std() * np.sqrt(252)) if rets.std() > 0 else 0
+        def annualised_return(rets): return float((1 + rets).prod() ** (sessions / len(rets)) - 1) * 100
+        def sharpe(rets): return float(rets.mean() / rets.std() * np.sqrt(sessions)) if rets.std() > 0 else 0
         def max_dd(rets):
             cum = (1 + rets).cumprod()
             peak = cum.cummax()
@@ -457,7 +455,7 @@ async def simple_backtest(
         win_rate = float((strat_ret > 0).mean()) if len(strat_ret) else 0.0
         equity_curve = [
             {
-                "date": pd.to_datetime(idx).strftime("%Y-%m-%d"),
+                "date": idx.strftime("%Y-%m-%d"),
                 "equity": round(float(val), 4),
             }
             for idx, val in ((1 + strat_ret).cumprod() * 100).items()

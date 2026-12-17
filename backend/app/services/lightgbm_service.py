@@ -5,14 +5,20 @@ Trains and serves LightGBM classifier + regressor models for any supported
 stock, crypto, or commodity symbol.
 """
 
+import asyncio
 import os
 import pickle
 import logging
+import threading
+from collections import defaultdict
 from datetime import datetime, timedelta
 from typing import Dict, Optional, Tuple
 
 import numpy as np
 import pandas as pd
+
+from app.config import settings
+from app.services.candles import closed_candles
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +43,10 @@ SIGNAL_TO_INT = {"SELL": 0, "HOLD": 1, "BUY": 2}
 # old price level. Those models are treated as legacy and retrained.
 REG_TARGET_RETURN = "return"
 
+# Bump when _build_features changes meaning. A model saved with another version is
+# retrained before its next use, because its inputs no longer match its training data.
+FEATURE_VERSION = 2
+
 
 def _build_features(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy().sort_values("timestamp").reset_index(drop=True)
@@ -60,7 +70,7 @@ def _build_features(df: pd.DataFrame) -> pd.DataFrame:
 
     macd = ema12 - ema26
     macd_sig = macd.ewm(span=9, adjust=False).mean()
-    feat["macd_hist"] = macd - macd_sig
+    feat["macd_hist"] = (macd - macd_sig) / c.replace(0, np.nan)
 
     delta = c.diff()
     gain = delta.clip(lower=0).ewm(com=13, min_periods=14).mean()
@@ -92,8 +102,10 @@ def _build_features(df: pd.DataFrame) -> pd.DataFrame:
     feat["range_pct"] = (h - lo) / c.replace(0, np.nan)
     feat["vol_chg_1d"] = v.pct_change(1)
     feat["vol_chg_5d"] = v.pct_change(5)
-    obv = (np.sign(c.diff()).fillna(0) * v).cumsum()
-    feat["obv_norm"] = obv / obv.abs().rolling(20).mean().replace(0, np.nan)
+    # Share of the last 20 sessions' volume that traded on up days minus down days.
+    # Unlike a running OBV total, it does not depend on where the history starts.
+    signed_volume = np.sign(c.diff()).fillna(0) * v
+    feat["obv_norm"] = signed_volume.rolling(20).sum() / v.rolling(20).sum().replace(0, np.nan)
 
     return feat.replace([np.inf, -np.inf], np.nan)
 
@@ -135,10 +147,10 @@ def model_trained_at(model: Optional[dict]) -> Optional[datetime]:
 
 
 def needs_retrain(model: Optional[dict], max_age_days: int) -> bool:
-    """True when a saved model is legacy or older than max_age_days."""
+    """True when a saved model is legacy, uses old features, or is older than max_age_days."""
     if not model:
         return False
-    if is_legacy_model(model):
+    if is_legacy_model(model) or model.get("feature_version", 1) != FEATURE_VERSION:
         return True
     if max_age_days <= 0:
         return False
@@ -159,6 +171,7 @@ def train_lightgbm(symbol: str, df: pd.DataFrame, save_dir: str = "./models") ->
         return {"status": "error", "message": "lightgbm not installed"}
 
     symbol = symbol.upper()
+    df = closed_candles(df)
     logger.info(f"[LGBM] Training {symbol} on {len(df)} rows")
 
     feat_df = _build_features(df)
@@ -190,7 +203,7 @@ def train_lightgbm(symbol: str, df: pd.DataFrame, save_dir: str = "./models") ->
         reg_lambda=0.5,
         importance_type="gain",
         random_state=42,
-        n_jobs=-1,
+        n_jobs=settings.ml_threads,
         verbose=-1,
     )
     clf.fit(
@@ -211,7 +224,7 @@ def train_lightgbm(symbol: str, df: pd.DataFrame, save_dir: str = "./models") ->
         reg_lambda=0.5,
         importance_type="gain",
         random_state=42,
-        n_jobs=-1,
+        n_jobs=settings.ml_threads,
         verbose=-1,
     )
     reg.fit(
@@ -222,11 +235,13 @@ def train_lightgbm(symbol: str, df: pd.DataFrame, save_dir: str = "./models") ->
         callbacks=[early_stopping(30, verbose=False)],
     )
 
-    clf_acc = float((clf.predict(X_val) == y_clf_val).mean() * 100)
+    signal_acc = float((clf.predict(X_val) == y_clf_val).mean() * 100)
+    reg_val = reg.predict(X_val)
+    directional_acc = float(((reg_val > 0) == (y_reg_val > 0)).mean() * 100)
     # MAE in price units on the validation window, so it stays comparable with older runs.
     sorted_close = df.sort_values("timestamp").reset_index(drop=True)["close"].astype(float)
     base_close = sorted_close.loc[combined.index[split:]].values
-    reg_mae = float(np.mean(np.abs(reg.predict(X_val) - y_reg_val) * base_close))
+    reg_mae = float(np.mean(np.abs(reg_val - y_reg_val) * base_close))
 
     trained_at = datetime.utcnow()
     version = f"lgbm_{symbol}_{trained_at.strftime('%Y%m%d_%H%M')}"
@@ -236,6 +251,7 @@ def train_lightgbm(symbol: str, df: pd.DataFrame, save_dir: str = "./models") ->
         "features": list(feat_df.columns),
         "version": version,
         "target": REG_TARGET_RETURN,
+        "feature_version": FEATURE_VERSION,
         "trained_at": trained_at,
     }
 
@@ -247,11 +263,13 @@ def train_lightgbm(symbol: str, df: pd.DataFrame, save_dir: str = "./models") ->
 
     _model_cache[symbol] = entry
 
-    logger.info(f"[LGBM] {symbol} trained — dir_acc={clf_acc:.1f}%, mae={reg_mae:.2f}")
+    logger.info(f"[LGBM] {symbol} trained — direction={directional_acc:.1f}%, signal={signal_acc:.1f}%, mae={reg_mae:.2f}")
     return {
         "status": "success",
         "symbol": symbol,
-        "directional_accuracy": round(clf_acc, 2),
+        # Up/down hit rate of the price forecast, and BUY/HOLD/SELL hit rate.
+        "directional_accuracy": round(directional_acc, 2),
+        "signal_accuracy": round(signal_acc, 2),
         "mae": round(reg_mae, 4),
         "training_samples": split,
         "version": version,
@@ -348,7 +366,8 @@ def predict_lightgbm(symbol: str, df: pd.DataFrame, save_dir: str = "./models") 
 
 # ─── Freshness ────────────────────────────────────────────────
 
-_train_locks: Dict[str, "asyncio.Lock"] = {}
+# Plain thread locks: callers run on several event loops (the server's and the workers').
+_train_locks: Dict[str, threading.Lock] = defaultdict(threading.Lock)
 MIN_TRAIN_ROWS = 300  # SMA200 warm-up plus enough rows to fit and validate
 
 
@@ -365,10 +384,6 @@ async def ensure_fresh_lightgbm(
 
     Returns {"status": "fresh" | "retrained" | "untrained" | "error", ...}. Never raises.
     """
-    import asyncio
-
-    from app.config import settings
-
     symbol = symbol.upper()
     max_age = settings.LIGHTGBM_MAX_MODEL_AGE_DAYS
     model = get_lightgbm_model(symbol, settings.MODEL_SAVE_PATH)
@@ -377,24 +392,28 @@ async def ensure_fresh_lightgbm(
     if model is not None and not needs_retrain(model, max_age):
         return {"status": "fresh", "version": model.get("version")}
 
-    lock = _train_locks.setdefault(symbol, asyncio.Lock())
-    async with lock:
+    try:
+        if df is None or len(df) < MIN_TRAIN_ROWS:
+            from app.services.market_service import get_historical_data
+
+            df = await get_historical_data(symbol, period="2y")
+        if df is None or len(df) < MIN_TRAIN_ROWS:
+            return {"status": "error", "message": f"Not enough history to train {symbol}"}
+        return await asyncio.to_thread(_retrain_once, symbol, df, max_age)
+    except Exception as exc:  # a failed refresh must not break the prediction
+        logger.warning(f"[LGBM] Refresh failed for {symbol}: {exc}")
+        return {"status": "error", "message": str(exc)}
+
+
+def _retrain_once(symbol: str, df: pd.DataFrame, max_age: int) -> Dict:
+    with _train_locks[symbol]:
+        # Another caller may have finished the same retrain while this one waited.
         model = get_lightgbm_model(symbol, settings.MODEL_SAVE_PATH)
         if model is not None and not needs_retrain(model, max_age):
             return {"status": "fresh", "version": model.get("version")}
-        try:
-            if df is None or len(df) < MIN_TRAIN_ROWS:
-                from app.services.market_service import get_historical_data
-
-                df = await get_historical_data(symbol, period="2y")
-            if df is None or len(df) < MIN_TRAIN_ROWS:
-                return {"status": "error", "message": f"Not enough history to train {symbol}"}
-            reason = "legacy" if is_legacy_model(model) else ("stale" if model else "missing")
-            result = await asyncio.to_thread(train_lightgbm, symbol, df, settings.MODEL_SAVE_PATH)
-        except Exception as exc:  # a failed refresh must not break the prediction
-            logger.warning(f"[LGBM] Refresh failed for {symbol}: {exc}")
-            return {"status": "error", "message": str(exc)}
-        if result.get("status") != "success":
-            return {"status": "error", "message": result.get("message")}
-        logger.info(f"[LGBM] {symbol} retrained ({reason}) → {result.get('version')}")
-        return {"status": "retrained", "reason": reason, "version": result.get("version")}
+        reason = "legacy" if is_legacy_model(model) else ("stale" if model else "missing")
+        result = train_lightgbm(symbol, df, settings.MODEL_SAVE_PATH)
+    if result.get("status") != "success":
+        return {"status": "error", "message": result.get("message")}
+    logger.info(f"[LGBM] {symbol} retrained ({reason}) → {result.get('version')}")
+    return {"status": "retrained", "reason": reason, "version": result.get("version")}

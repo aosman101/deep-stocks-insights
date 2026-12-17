@@ -19,7 +19,7 @@ a -30% "next day" move), so they are refused on load and need retraining.
 import logging
 import os
 import pickle
-from typing import Optional, Tuple
+from typing import Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
@@ -182,6 +182,19 @@ class StockPreprocessor:
         recent = df[self.feature_names].iloc[-self.lookback:]
         scaled = self.feature_scaler.transform(recent)
         return scaled.reshape(1, self.lookback, len(self.feature_names))
+
+    def transform_windows(self, df: pd.DataFrame, ends: Sequence[int]) -> np.ndarray:
+        """
+        Windows for several past points at once, shape [len(ends), lookback, n_features].
+        The window for `end` covers rows before it, so it equals transform(df.iloc[:end]):
+        every feature only looks backwards.
+        """
+        if not self.fitted:
+            raise RuntimeError("Preprocessor must be fit before transform. Call fit_transform first.")
+        if min(ends) < self.lookback:
+            raise ValueError(f"Need at least {self.lookback} rows before each window")
+        scaled = self.feature_scaler.transform(self._prepare_df(df)[self.feature_names])
+        return np.stack([scaled[end - self.lookback: end] for end in ends])
 
     def inverse_transform_targets(self, scaled: np.ndarray) -> np.ndarray:
         """Model outputs → [next return, next volume ratio], shape [n, n_targets]."""

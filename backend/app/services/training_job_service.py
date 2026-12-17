@@ -16,6 +16,12 @@ from uuid import uuid4
 logger = logging.getLogger(__name__)
 
 _jobs: Dict[str, Dict] = {}
+MAX_FINISHED_JOBS = 100
+
+# Training uses most of the CPU, so jobs run one after another.
+_training_slot = asyncio.Semaphore(1)
+# asyncio only keeps weak references to tasks; hold them until they finish.
+_tasks: set[asyncio.Task] = set()
 
 
 def _job_key() -> str:
@@ -26,6 +32,7 @@ async def _run_job(job_id: str, *, asset: str, model_key: str, period: str, epoc
     from app.services.prediction_service import train_any_model
 
     job = _jobs[job_id]
+    await _training_slot.acquire()
     job["status"] = "running"
     job["started_at"] = datetime.utcnow().isoformat()
     try:
@@ -41,9 +48,16 @@ async def _run_job(job_id: str, *, asset: str, model_key: str, period: str, epoc
         job["message"] = str(exc)
     finally:
         job["completed_at"] = datetime.utcnow().isoformat()
+        _training_slot.release()
 
 
 def create_training_job(*, asset: str, model_key: str, period: str = "2y", epochs: Optional[int] = None) -> Dict:
+    for job in _jobs.values():
+        if job["status"] == "queued" and (job["asset"], job["model_key"]) == (asset.upper(), model_key.lower()):
+            return job   # the same training is already waiting
+    for finished in [key for key, job in _jobs.items() if job["completed_at"]][:-MAX_FINISHED_JOBS]:
+        _jobs.pop(finished, None)
+
     job_id = _job_key()
     payload = {
         "job_id": job_id,
@@ -60,7 +74,11 @@ def create_training_job(*, asset: str, model_key: str, period: str = "2y", epoch
         "result": None,
     }
     _jobs[job_id] = payload
-    asyncio.create_task(_run_job(job_id, asset=asset.upper(), model_key=model_key.lower(), period=period, epochs=epochs))
+    task = asyncio.create_task(
+        _run_job(job_id, asset=asset.upper(), model_key=model_key.lower(), period=period, epochs=epochs)
+    )
+    _tasks.add(task)
+    task.add_done_callback(_tasks.discard)
     return payload
 
 

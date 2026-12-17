@@ -4,6 +4,7 @@ Reads settings from environment variables / .env file.
 """
 
 import logging
+import os
 import re
 from secrets import token_urlsafe
 from typing import List
@@ -13,6 +14,18 @@ from pydantic_settings import BaseSettings
 
 logger = logging.getLogger(__name__)
 _INLINE_COMMENT_RE = re.compile(r"\s+#.*$")
+
+# Values published in this repository's templates. Anyone can read them, so they
+# must never protect a running site.
+_PLACEHOLDER_SECRETS = {
+    "replace-with-a-random-secret",
+    "replace-with-a-strong-password",
+    "your-secret",
+    "your-secret-key",
+    "changeme",
+    "secret",
+}
+MIN_SECRET_KEY_LENGTH = 32
 
 
 class Settings(BaseSettings):
@@ -27,8 +40,9 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440  # 24 hours
 
-    # Database — default writes to /tmp to avoid network-mount I/O issues on dev
-    DATABASE_URL: str = "sqlite:////tmp/deep_stock_insights.db"
+    # Database — SQLite file next to the backend by default; its folder is created
+    # on startup. Use a postgresql:// URL to run against PostgreSQL instead.
+    DATABASE_URL: str = "sqlite:///./data/deep_stock_insights.db"
     DB_ECHO: bool = False
 
     # Machine access for the AI agent. Comma-separated keys, each at least 32
@@ -57,6 +71,15 @@ class Settings(BaseSettings):
     FRED_API_KEY: str = ""          # Optional — register free at fred.stlouisfed.org
     FINNHUB_API_KEY: str = ""       # Optional — finnhub.io (news, company profiles, earnings)
     TWELVE_DATA_API_KEY: str = ""   # Optional — twelvedata.com (time series, indicators, forex)
+
+    # Rate limiting (per client address). Login and registration are stricter.
+    RATE_LIMIT_DEFAULT: str = "240/minute"
+    # Header holding the visitor's address when a trusted proxy sits in front,
+    # e.g. X-Real-IP (bundled nginx) or CF-Connecting-IP (Cloudflare Tunnel).
+    TRUSTED_CLIENT_IP_HEADER: str = ""
+
+    # Built frontend. When this folder exists the backend serves the whole site.
+    FRONTEND_DIST: str = "../frontend/dist"
 
     # CORS
     ALLOWED_ORIGINS: str = "http://localhost:3000,http://localhost:5173,http://127.0.0.1:3000"
@@ -131,6 +154,21 @@ class Settings(BaseSettings):
         environment = (self.ENVIRONMENT or "").strip().lower()
         is_development = self.DEBUG or environment in {"development", "dev", "local", "test"}
 
+        if (self.SECRET_KEY or "").lower() in _PLACEHOLDER_SECRETS:
+            if not is_development:
+                raise ValueError(
+                    "SECRET_KEY is still the public example value, which lets anyone sign in as "
+                    "admin. Generate one with: python -c \"import secrets; print(secrets.token_urlsafe(48))\""
+                )
+            self.SECRET_KEY = None
+        if self.SECRET_KEY and not is_development and len(self.SECRET_KEY) < MIN_SECRET_KEY_LENGTH:
+            raise ValueError(f"SECRET_KEY must be at least {MIN_SECRET_KEY_LENGTH} characters.")
+        if (self.ADMIN_PASSWORD or "").lower() in _PLACEHOLDER_SECRETS:
+            if not is_development:
+                raise ValueError("ADMIN_PASSWORD is still the public example value. Choose a real password.")
+            logger.warning("ADMIN_PASSWORD is the example value; no admin account will be created.")
+            self.ADMIN_PASSWORD = None
+
         if not self.SECRET_KEY:
             if not is_development:
                 raise ValueError("SECRET_KEY must be set when DEBUG is disabled.")
@@ -176,6 +214,16 @@ class Settings(BaseSettings):
     SEQUENCE_MAX_MODEL_AGE_DAYS: int = 14
     SEQUENCE_RETRAIN_INTERVAL_HOURS: int = 6
     SCANNER_CACHE_MINUTES: int = 15
+    # Threads LightGBM may use. 0 means half the CPU, which keeps the site responsive
+    # while models train on the same machine.
+    ML_CPU_THREADS: int = 0
+    # The background refresh stores a forecast every few minutes. Once a day is over,
+    # only its last forecast per asset, model and horizon is kept.
+    PREDICTION_PRUNE_DUPLICATES: bool = True
+
+    @property
+    def ml_threads(self) -> int:
+        return self.ML_CPU_THREADS if self.ML_CPU_THREADS > 0 else max(1, (os.cpu_count() or 2) // 2)
 
     class Config:
         env_file = ".env"

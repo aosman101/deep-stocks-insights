@@ -15,8 +15,10 @@ import asyncio
 import logging
 import threading
 import time
+from collections import defaultdict
 from datetime import datetime, timedelta
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, Optional, Tuple
+from weakref import WeakKeyDictionary
 
 import httpx
 import pandas as pd
@@ -40,6 +42,7 @@ _goldapi_disabled_until = 0.0
 
 QUOTE_TTL = 60        # live quotes cached 1 min
 HIST_TTL  = 300       # historical data cached 5 min
+FAILED_TTL = 15       # failed or empty responses are retried soon
 GOLD_API_DISABLE_TTL = 3600
 
 
@@ -51,7 +54,13 @@ def _get_cached_quote(asset: str) -> Optional[Dict]:
 
 
 def _set_cached_quote(asset: str, data: Dict):
-    _quote_cache[asset] = (time.monotonic() + QUOTE_TTL, data)
+    ttl = QUOTE_TTL if quote_is_valid(data) else FAILED_TTL
+    _quote_cache[asset] = (time.monotonic() + ttl, data)
+
+
+def quote_is_valid(quote: Optional[Dict]) -> bool:
+    """False for the zero-price placeholder returned when a provider fails."""
+    return bool(quote) and quote.get("source") != "error" and (quote.get("price") or 0) > 0
 
 
 def _get_cached_hist(key: str) -> Optional[pd.DataFrame]:
@@ -62,34 +71,69 @@ def _get_cached_hist(key: str) -> Optional[pd.DataFrame]:
 
 
 def _set_cached_hist(key: str, df: pd.DataFrame):
-    _hist_cache[key] = (time.monotonic() + HIST_TTL, df)
+    now = time.monotonic()
+    for stale in [k for k, entry in list(_hist_cache.items()) if entry[0] <= now]:
+        _hist_cache.pop(stale, None)
+    _hist_cache[key] = (now + (FAILED_TTL if df.empty else HIST_TTL), df)
+
+
+# Daily periods from longest to shortest. A shorter one is cut from a longer one
+# already in the cache instead of being downloaded again.
+_PERIOD_OFFSETS = {
+    "25y": pd.DateOffset(years=25),
+    "5y": pd.DateOffset(years=5),
+    "2y": pd.DateOffset(years=2),
+    "1y": pd.DateOffset(years=1),
+    "6mo": pd.DateOffset(months=6),
+    "3mo": pd.DateOffset(months=3),
+    "1mo": pd.DateOffset(months=1),
+}
+
+
+def _slice_from_longer_history(asset: str, period: str, interval: str) -> Optional[pd.DataFrame]:
+    if interval != "1d" or period not in _PERIOD_OFFSETS:
+        return None
+    for longer in _PERIOD_OFFSETS:
+        if longer == period:
+            return None
+        df = _get_cached_hist(f"{asset}:{longer}:{interval}")
+        if df is not None and not df.empty:
+            start = pd.Timestamp.now(tz="UTC").normalize() - _PERIOD_OFFSETS[period]
+            part = df[df["timestamp"] >= start]
+            return part.reset_index(drop=True) if not part.empty else None
+    return None
+
+
+# One download at a time per series: concurrent callers wait, then read the cache.
+_download_locks: Dict[str, threading.Lock] = defaultdict(threading.Lock)
 
 
 # ─────────────────────────────────────────────────────────────
 #  Shared httpx client (connection pooling)
 # ─────────────────────────────────────────────────────────────
 
-_shared_clients: Dict[int, httpx.AsyncClient] = {}
+# A client only works on the event loop that opened it, and the inference worker
+# runs jobs on short-lived loops, so clients are kept per loop.
+_shared_clients: "WeakKeyDictionary[asyncio.AbstractEventLoop, httpx.AsyncClient]" = WeakKeyDictionary()
 
 
 def _get_client() -> httpx.AsyncClient:
-    thread_id = threading.get_ident()
-    client = _shared_clients.get(thread_id)
+    loop = asyncio.get_running_loop()
+    client = _shared_clients.get(loop)
     if client is None or client.is_closed:
         client = httpx.AsyncClient(
             timeout=15.0,
             limits=httpx.Limits(max_connections=20),
         )
-        _shared_clients[thread_id] = client
+        _shared_clients[loop] = client
     return client
 
 
 async def close_shared_client():
-    """Call on app shutdown to cleanly close the connection pool."""
-    for thread_id, client in list(_shared_clients.items()):
-        if client and not client.is_closed:
-            await client.aclose()
-        _shared_clients.pop(thread_id, None)
+    """Close the running loop's connection pool. Call before that loop ends."""
+    client = _shared_clients.pop(asyncio.get_running_loop(), None)
+    if client is not None and not client.is_closed:
+        await client.aclose()
 
 
 # ─────────────────────────────────────────────────────────────
@@ -161,17 +205,7 @@ async def fetch_coingecko_historical(
 
         ticker = get_yfinance_ticker(asset)
         logger.warning(f"CoinGecko OHLC failed for {asset} ({e}), using yfinance {ticker}")
-        return _yfinance_ohlcv(ticker, period, interval)
-
-
-async def fetch_btc_live_quote() -> Dict:
-    """Fetch live Bitcoin price from CoinGecko."""
-    return await fetch_coingecko_live_quote("BTC", "bitcoin")
-
-
-async def fetch_btc_historical(period: str = "2y", interval: str = "1d") -> pd.DataFrame:
-    """Fetch Bitcoin historical OHLCV from CoinGecko."""
-    return await fetch_coingecko_historical("BTC", "bitcoin", period, interval)
+        return await asyncio.to_thread(_yfinance_ohlcv, ticker, period, interval)
 
 
 # ─────────────────────────────────────────────────────────────
@@ -292,12 +326,6 @@ def _yfinance_gold_quote() -> Dict:
         }
 
 
-async def fetch_gold_historical(period: str = "2y", interval: str = "1d") -> pd.DataFrame:
-    """Fetch Gold historical OHLCV from yfinance (GC=F)."""
-    loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(None, _yfinance_ohlcv, "GC=F", period, interval)
-
-
 # ─────────────────────────────────────────────────────────────
 #  Unified public API
 # ─────────────────────────────────────────────────────────────
@@ -362,78 +390,57 @@ async def get_historical_data(
     period: str = "1y",
     interval: str = "1d",
 ) -> pd.DataFrame:
-    """Return historical OHLCV DataFrame for any asset (cached 5 min)."""
+    """
+    Historical OHLCV for any asset (cached 5 min). The caller gets its own copy, so
+    changing it cannot corrupt the cache.
+    """
     from app.services.asset_registry import get_asset, get_yfinance_ticker
 
     asset = asset.upper()
     cache_key = f"{asset}:{period}:{interval}"
 
-    cached = _get_cached_hist(cache_key)
+    def from_cache() -> Optional[pd.DataFrame]:
+        hit = _get_cached_hist(cache_key)
+        return hit if hit is not None else _slice_from_longer_history(asset, period, interval)
+
+    cached = from_cache()
     if cached is not None:
-        return cached
+        return cached.copy()
 
-    asset_info = get_asset(asset)
-    coingecko_id = asset_info.get("coingecko_id")
+    coingecko_id = get_asset(asset).get("coingecko_id")
+    ticker = get_yfinance_ticker(asset)
 
-    if coingecko_id and interval == "1d":
-        ticker = get_yfinance_ticker(asset)
-        loop = asyncio.get_running_loop()
-        df = await loop.run_in_executor(None, _yfinance_ohlcv, ticker, period, interval)
-        if df.empty:
-            logger.warning(f"{asset} daily history from yfinance was empty, falling back to CoinGecko")
-            df = await fetch_coingecko_historical(asset, coingecko_id, period, interval)
-    elif coingecko_id:
+    if coingecko_id and interval != "1d":
         df = await fetch_coingecko_historical(asset, coingecko_id, period, interval)
-    elif asset in ("GOLD", "GC=F"):
-        df = await fetch_gold_historical(period, interval)
-    else:
-        ticker = get_yfinance_ticker(asset)
-        loop = asyncio.get_running_loop()
-        df = await loop.run_in_executor(None, _yfinance_ohlcv, ticker, period, interval)
+        _set_cached_hist(cache_key, df)
+        return df.copy()
 
-    _set_cached_hist(cache_key, df)
-    return df
+    def download() -> pd.DataFrame:
+        with _download_locks[cache_key]:
+            hit = from_cache()
+            if hit is not None:
+                return hit
+            fresh = _yfinance_ohlcv(ticker, period, interval)
+            _set_cached_hist(cache_key, fresh)
+            return fresh
 
-
-async def warm_market_data(
-    asset: str,
-    *,
-    periods: tuple[str, ...] = ("1y", "2y"),
-    interval: str = "1d",
-    include_live_quote: bool = True,
-) -> Dict:
-    """
-    Prime quote and historical caches for hot assets so the first foreground
-    request does not need to fetch everything itself.
-    """
-    asset = asset.upper()
-    payload = {"asset": asset, "quote_warmed": False, "history_periods": []}
-
-    if include_live_quote:
-        try:
-            await get_live_quote(asset)
-            payload["quote_warmed"] = True
-        except Exception as exc:
-            logger.warning(f"Quote warm-up failed for {asset}: {exc}")
-
-    for period in periods:
-        try:
-            df = await get_historical_data(asset, period=period, interval=interval)
-            if not df.empty:
-                payload["history_periods"].append(period)
-        except Exception as exc:
-            logger.warning(f"History warm-up failed for {asset} {period}: {exc}")
-
-    return payload
+    df = await asyncio.to_thread(download)
+    if df.empty and coingecko_id:
+        logger.warning(f"{asset} daily history from yfinance was empty, falling back to CoinGecko")
+        df = await fetch_coingecko_historical(asset, coingecko_id, period, interval)
+        _set_cached_hist(cache_key, df)
+    return df.copy()
 
 
 # ─────────────────────────────────────────────────────────────
 #  DB cache helpers
 # ─────────────────────────────────────────────────────────────
 
-def upsert_live_quote(db: Session, quote: Dict, commit: bool = True) -> LiveQuote:
-    """Insert or update the live quote for an asset in the DB."""
+def upsert_live_quote(db: Session, quote: Dict, commit: bool = True) -> Optional[LiveQuote]:
+    """Insert or update the live quote for an asset in the DB. Failed quotes are ignored."""
     record = db.query(LiveQuote).filter(LiveQuote.asset == quote["asset"]).first()
+    if not quote_is_valid(quote):
+        return record
     if not record:
         record = LiveQuote(asset=quote["asset"])
         db.add(record)

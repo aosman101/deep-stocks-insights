@@ -16,16 +16,20 @@ API Groups:
 import logging
 import os
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
+from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
-from slowapi import Limiter, _rate_limit_exceeded_handler
-from slowapi.util import get_remote_address
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
 
 from app.config import settings
+from app.core.rate_limit import limiter
 from app.logging_config import setup_logging, generate_request_id, request_id_var
 from app.services.model_output_service import get_model_disk_status
 
@@ -69,11 +73,10 @@ async def lifespan(app: FastAPI):
 
     # 4. Optional: retrain on startup if configured
     if settings.MODEL_RETRAIN_ON_STARTUP:
-        from app.services.prediction_service import train_model
-        import asyncio
+        from app.services.training_job_service import create_training_job
         for asset in sorted(NHITS_FEATURED):
-            logger.info(f"  Retraining {asset} model...")
-            asyncio.create_task(train_model(asset))
+            logger.info(f"  Queueing {asset} retrain")
+            create_training_job(asset=asset, model_key="nhits")
 
     # 5. Start inference workers and schedule hot-asset refreshes
     from app.services.inference_worker_service import queue_priority_asset_refreshes, start_inference_workers
@@ -91,7 +94,10 @@ async def lifespan(app: FastAPI):
     from app.services.market_service import get_live_quote, upsert_live_quote
     from app.database import SessionLocal
 
-    scheduler = AsyncIOScheduler()
+    from app.services.maintenance_service import retrain_stale_sequence_models, score_and_trim
+
+    # After the laptop sleeps, run each missed job once instead of skipping it.
+    scheduler = AsyncIOScheduler(job_defaults={"coalesce": True, "misfire_grace_time": 3600})
 
     async def refresh_quotes():
         """Background task: refresh live quotes every minute."""
@@ -106,86 +112,6 @@ async def lifespan(app: FastAPI):
         finally:
             db.close()
 
-    async def verify_predictions():
-        """Background task: fill in actual_close for past predictions using historical prices."""
-        from app.models.prediction import Prediction
-        from app.services.model_health_service import refresh_prediction_history_metrics
-        from app.services.market_service import get_historical_data
-        from datetime import timedelta
-        db = SessionLocal()
-        try:
-            # Horizon durations for computing the target date
-            horizon_hours = {"1d": 24, "3d": 72, "5d": 120, "7d": 168}
-
-            # Find unverified predictions whose target date has passed
-            cutoff = datetime.utcnow() - timedelta(hours=24)
-            unverified = (
-                db.query(Prediction)
-                .filter(
-                    Prediction.actual_close.is_(None),
-                    Prediction.created_at < cutoff,
-                )
-                .limit(50)
-                .all()
-            )
-            if not unverified:
-                return
-
-            # Group by asset to fetch historical data once per asset
-            assets = set(p.asset for p in unverified)
-            hist_cache = {}
-            for asset in assets:
-                try:
-                    df = await get_historical_data(asset, period="1mo", interval="1d")
-                    if not df.empty:
-                        df["timestamp"] = df["timestamp"].dt.tz_localize(None)
-                        hist_cache[asset] = df
-                except Exception as e:
-                    logger.warning(f"Failed to fetch history for {asset} verification: {e}")
-
-            for pred in unverified:
-                try:
-                    h = horizon_hours.get(pred.prediction_horizon, 24)
-                    target_date = pred.created_at.replace(tzinfo=None) + timedelta(hours=h)
-
-                    # Skip if target date hasn't passed yet
-                    if target_date > datetime.utcnow():
-                        continue
-
-                    df = hist_cache.get(pred.asset)
-                    if df is None or df.empty:
-                        continue
-
-                    # Find the closest candle to the target date
-                    df["_dist"] = abs(df["timestamp"] - target_date)
-                    closest = df.loc[df["_dist"].idxmin()]
-
-                    # Only use if within 2 days of target
-                    if closest["_dist"] > timedelta(days=2):
-                        continue
-
-                    actual = float(closest["close"])
-                    if actual and actual > 0:
-                        pred.actual_close = actual
-                        pred.verified_at = datetime.utcnow()
-                        pred.abs_error = abs(pred.predicted_close - actual)
-                        if pred.current_price:
-                            pred_dir = pred.predicted_close > pred.current_price
-                            actual_dir = actual > pred.current_price
-                            pred.was_correct_direction = (pred_dir == actual_dir)
-                except Exception as e:
-                    logger.warning(f"Verification failed for prediction {pred.id}: {e}")
-
-            db.commit()
-            verified_count = sum(1 for p in unverified if p.actual_close is not None)
-            if verified_count:
-                refresh_prediction_history_metrics(db, days=30)
-                logger.info(f"Verified {verified_count} predictions")
-        except Exception as e:
-            logger.warning(f"Prediction verification job failed: {e}")
-        finally:
-            db.close()
-
     async def refresh_priority_predictions():
         if not priority_assets:
             return
@@ -196,12 +122,26 @@ async def lifespan(app: FastAPI):
         )
 
     scheduler.add_job(refresh_quotes, "interval", minutes=1, id="quote_refresh")
-    scheduler.add_job(verify_predictions, "interval", hours=6, id="verify_predictions")
+    scheduler.add_job(
+        score_and_trim,
+        "interval",
+        hours=6,
+        id="score_and_trim",
+        next_run_time=datetime.now() + timedelta(minutes=2),
+    )
+    if settings.SEQUENCE_RETRAIN_PER_RUN > 0:
+        scheduler.add_job(
+            retrain_stale_sequence_models,
+            "interval",
+            hours=settings.SEQUENCE_RETRAIN_INTERVAL_HOURS,
+            id="retrain_stale_models",
+        )
     scheduler.add_job(
         refresh_priority_predictions,
         "interval",
         minutes=settings.PREDICTION_REFRESH_MINUTES,
         id="priority_prediction_refresh",
+        next_run_time=datetime.now() + timedelta(seconds=settings.STARTUP_WARM_DELAY_SECONDS),
     )
     scheduler.start()
     logger.info(
@@ -224,8 +164,6 @@ async def lifespan(app: FastAPI):
 #  FastAPI app
 # ─────────────────────────────────────────────────────────────
 
-limiter = Limiter(key_func=get_remote_address, default_limits=["60/minute"])
-
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
@@ -241,6 +179,7 @@ app = FastAPI(
 
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.add_middleware(SlowAPIMiddleware)
 
 # ─────────────────────────────────────────────────────────────
 #  CORS
@@ -253,6 +192,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Added last of the three, so it compresses every response.
+app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)
 
 # ─────────────────────────────────────────────────────────────
 #  Request ID middleware
@@ -290,8 +232,8 @@ app.include_router(ws.router)
 #  Health check
 # ─────────────────────────────────────────────────────────────
 
-@app.get("/", tags=["Health"])
-def root():
+@app.get("/api", tags=["Health"])
+def api_info():
     return {
         "name": settings.APP_NAME,
         "version": settings.APP_VERSION,
@@ -305,6 +247,7 @@ def root():
 
 
 @app.get("/health", tags=["Health"])
+@limiter.exempt
 def health():
     return {
         "status": "healthy",
@@ -319,6 +262,42 @@ def health():
 
 
 # ─────────────────────────────────────────────────────────────
+#  Website
+# ─────────────────────────────────────────────────────────────
+# With a built frontend (npm run build) this one process serves the whole site, so a
+# home server needs neither Docker nor nginx. Without one, "/" describes the API.
+
+_dist = (Path(__file__).parent / settings.FRONTEND_DIST).resolve()
+
+if (_dist / "index.html").is_file():
+
+    class _ImmutableAssets(StaticFiles):
+        """Vite puts a content hash in these names, so browsers can keep them for good."""
+
+        def file_response(self, *args, **kwargs):
+            response = super().file_response(*args, **kwargs)
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+            return response
+
+    app.mount("/assets", _ImmutableAssets(directory=_dist / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    @limiter.exempt
+    def website(path: str):
+        if path.startswith(("api/", "ws/")):
+            raise HTTPException(status_code=404, detail="Not found")
+        # Only files at the top of dist are served by name; anything else is a page route.
+        if path and "/" not in path and "\\" not in path:
+            candidate = (_dist / path).resolve()
+            if candidate.parent == _dist and candidate.is_file():
+                return FileResponse(candidate)
+        return FileResponse(_dist / "index.html", headers={"Cache-Control": "no-cache"})
+
+else:
+    app.add_api_route("/", api_info, include_in_schema=False)
+
+
+# ─────────────────────────────────────────────────────────────
 #  Run directly
 # ─────────────────────────────────────────────────────────────
 
@@ -326,7 +305,7 @@ if __name__ == "__main__":
     import uvicorn
     uvicorn.run(
         "main:app",
-        host="0.0.0.0",
+        host="127.0.0.1",
         port=8000,
         reload=settings.DEBUG,
         log_level="debug" if settings.DEBUG else "info",

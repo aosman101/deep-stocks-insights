@@ -64,13 +64,15 @@ async def ws_prices(websocket: WebSocket, asset: str):
         await websocket.close(code=4000, reason="Unsupported asset")
         return
 
-    from app.services.market_service import get_live_quote
+    from app.services.market_service import get_live_quote, quote_is_valid
 
     await manager.connect(asset, websocket)
     try:
         while True:
             try:
                 quote = await get_live_quote(asset)
+                if not quote_is_valid(quote):
+                    raise ValueError("the data provider returned no price")
                 message = {
                     "type": "price_update",
                     "asset": asset,
@@ -85,16 +87,20 @@ async def ws_prices(websocket: WebSocket, asset: str):
                     "updated_at": datetime.utcnow().isoformat(),
                 }
                 await websocket.send_text(json.dumps(message))
+            except (WebSocketDisconnect, RuntimeError):
+                break   # the visitor left while we were sending
             except Exception as e:
                 logger.error(f"WS price fetch error ({asset}): {e}")
                 await websocket.send_text(json.dumps({
                     "type": "error",
                     "asset": asset,
-                    "message": f"Price fetch failed: {e}",
+                    "message": "Price temporarily unavailable",
                     "updated_at": datetime.utcnow().isoformat(),
                 }))
 
             await asyncio.sleep(PUSH_INTERVAL_SECONDS)
 
-    except WebSocketDisconnect:
+    except (WebSocketDisconnect, RuntimeError):
+        pass
+    finally:
         manager.disconnect(asset, websocket)

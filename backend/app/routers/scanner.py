@@ -11,6 +11,7 @@ Scanner Router — /api/scanner
   GET  /assets/stocks   — stock asset list
 """
 
+import asyncio
 import logging
 from fastapi import APIRouter, Depends, HTTPException, Query, BackgroundTasks
 
@@ -76,7 +77,7 @@ async def train_symbol(
         if df.empty or len(df) < 60:
             raise HTTPException(status_code=400, detail=f"Insufficient data for {symbol}")
         from app.services.lightgbm_service import train_lightgbm
-        result = train_lightgbm(symbol, df, settings.MODEL_SAVE_PATH)
+        result = await asyncio.to_thread(train_lightgbm, symbol, df, settings.MODEL_SAVE_PATH)
         return result
     except HTTPException:
         raise
@@ -103,7 +104,7 @@ async def train_all_assets(
                 df = await get_historical_data(sym, period="2y")
                 if not df.empty and len(df) >= 60:
                     from app.services.lightgbm_service import train_lightgbm
-                    train_lightgbm(sym, df, settings.MODEL_SAVE_PATH)
+                    await asyncio.to_thread(train_lightgbm, sym, df, settings.MODEL_SAVE_PATH)
             except Exception as e:
                 logger.warning(f"Training failed for {sym}: {e}")
 

@@ -39,6 +39,8 @@ ADDITIVE_SCHEMA_UPDATES = {
 }
 
 INDEX_UPDATES = [
+    "CREATE INDEX IF NOT EXISTS ix_predictions_lookup "
+    "ON predictions (asset, model_key, prediction_type, created_at)",
     "CREATE INDEX IF NOT EXISTS ix_predictions_model_key ON predictions (model_key)",
     "CREATE INDEX IF NOT EXISTS ix_predictions_run_id ON predictions (run_id)",
     "CREATE INDEX IF NOT EXISTS ix_model_metrics_model_key ON model_metrics (model_key)",

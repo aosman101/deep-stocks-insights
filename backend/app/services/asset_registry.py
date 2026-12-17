@@ -17,7 +17,7 @@ CRYPTO_ASSETS = {
     "POL":   {"name": "Polygon (POL)",    "ticker": "POL28321-USD", "coingecko_id": "polygon-ecosystem-token", "type": "crypto"},
     "LTC":   {"name": "Litecoin",         "ticker": "LTC-USD",  "coingecko_id": "litecoin",       "type": "crypto"},
     "LINK":  {"name": "Chainlink",        "ticker": "LINK-USD", "coingecko_id": "chainlink",      "type": "crypto"},
-    "UNI":   {"name": "Uniswap",          "ticker": "UNI-USD",  "coingecko_id": "uniswap",        "type": "crypto"},
+    "UNI":   {"name": "Uniswap",          "ticker": "UNI7083-USD",  "coingecko_id": "uniswap",        "type": "crypto"},
     "ATOM":  {"name": "Cosmos",           "ticker": "ATOM-USD", "coingecko_id": "cosmos",         "type": "crypto"},
     "XLM":   {"name": "Stellar",          "ticker": "XLM-USD",  "coingecko_id": "stellar",        "type": "crypto"},
     "ALGO":  {"name": "Algorand",         "ticker": "ALGO-USD", "coingecko_id": "algorand",       "type": "crypto"},

@@ -21,6 +21,7 @@ import pandas as pd
 
 from app.config import settings
 from app.services.asset_registry import has_nhits
+from app.services.candles import closed_candles
 from app.services.lightgbm_service import (
     LIGHTGBM_AVAILABLE,
     LGBMClassifier,
@@ -28,8 +29,6 @@ from app.services.lightgbm_service import (
     _build_features,
     _build_labels,
     early_stopping,
-    get_lightgbm_model,
-    is_legacy_model,
 )
 
 logger = logging.getLogger(__name__)
@@ -175,7 +174,7 @@ def _fit_lightgbm(train_df: pd.DataFrame):
         colsample_bytree=0.85,
         reg_lambda=0.5,
         random_state=42,
-        n_jobs=-1,
+        n_jobs=settings.ml_threads,
         verbose=-1,
     )
     reg = LGBMRegressor(
@@ -187,7 +186,7 @@ def _fit_lightgbm(train_df: pd.DataFrame):
         colsample_bytree=0.85,
         reg_lambda=0.5,
         random_state=42,
-        n_jobs=-1,
+        n_jobs=settings.ml_threads,
         verbose=-1,
     )
 
@@ -273,87 +272,58 @@ def _evaluate_saved_nhits(df: pd.DataFrame, asset: str) -> tuple[List[StepPredic
         return [], f"N-HiTS weights for {asset} are not loaded."
 
     start_idx, _ = _recent_window(df)
-    steps: List[StepPrediction] = []
-    failure_reason = None
+    rows = range(start_idx, len(df))
+    try:
+        returns = proc.inverse_transform_targets(model.predict(proc.transform_windows(df, rows)))[:, 0]
+    except Exception as exc:
+        logger.warning(f"[{asset}] Saved N-HiTS benchmark failed: {exc}")
+        return [], str(exc)
+    return _steps_from_returns(df, rows, returns), None
 
-    for idx in range(start_idx, len(df)):
-        step_df = df.iloc[:idx].copy()
-        actual_close = float(df["close"].iloc[idx])
-        current_close = float(df["close"].iloc[idx - 1])
-        date_str = pd.to_datetime(df["timestamp"].iloc[idx]).strftime("%Y-%m-%d")
-        try:
-            X_inf = proc.transform(step_df)
-            scaled_pred = model.predict(X_inf)
-            predicted_close = proc.predicted_close(scaled_pred, current_close)
-            steps.append(_step_prediction(date_str, current_close, predicted_close, actual_close))
-        except Exception as exc:
-            failure_reason = failure_reason or str(exc)
-            logger.warning(f"[{asset}] Saved N-HiTS benchmark step failed on {date_str}: {exc}")
 
-    if steps:
-        return steps, None
-    return [], failure_reason or "Saved N-HiTS model could not generate benchmark predictions."
+def _steps_from_returns(df: pd.DataFrame, rows, returns) -> List[StepPrediction]:
+    """One step per session in `rows`, from the return predicted at the previous close."""
+    close = df["close"].astype(float).to_numpy()
+    dates = pd.to_datetime(df["timestamp"]).dt.strftime("%Y-%m-%d").to_numpy()
+    return [
+        _step_prediction(dates[row], close[row - 1], close[row - 1] * (1.0 + float(predicted)), close[row])
+        for row, predicted in zip(rows, returns)
+    ]
 
 
 def _evaluate_lightgbm_holdout(df: pd.DataFrame, asset: str) -> tuple[List[StepPrediction], Optional[str]]:
-    start_idx, test_window = _recent_window(df)
+    """
+    Fit on the sessions before the test window only. The saved production model is not
+    used: it was trained and tuned on data that includes the test window.
+    """
+    start_idx, _ = _recent_window(df)
     train_df = df.iloc[:start_idx].copy()
     if len(train_df) < 80:
         return [], "Not enough training rows to benchmark LightGBM."
-
     try:
-        model = _model_from_cache_or_fit(asset, train_df)
+        _, reg, feature_names, medians = _fit_lightgbm(train_df)
     except Exception as exc:
         return [], str(exc)
 
-    clf = model["clf"]
-    reg = model["reg"]
-    feature_names = model["features"]
-    medians = model["medians"]
-
-    steps: List[StepPrediction] = []
-    for idx in range(start_idx, len(df)):
-        step_df = df.iloc[:idx].copy()
-        actual_close = float(df["close"].iloc[idx])
-        current_close = float(df["close"].iloc[idx - 1])
-        date_str = pd.to_datetime(df["timestamp"].iloc[idx]).strftime("%Y-%m-%d")
-
-        try:
-            feat_df = _build_features(step_df)
-            latest = feat_df[feature_names].replace([np.inf, -np.inf], np.nan).iloc[-1:].values
-            latest = np.where(np.isnan(latest), medians, latest)
-            latest = np.nan_to_num(latest, nan=0.0, posinf=0.0, neginf=0.0)
-            # The regressor predicts the next-session return.
-            predicted_close = current_close * (1.0 + float(reg.predict(latest)[0]))
-            steps.append(_step_prediction(date_str, current_close, predicted_close, actual_close))
-        except Exception as exc:
-            logger.warning(f"[{asset}] LightGBM benchmark step failed on {date_str}: {exc}")
-
-    if steps:
-        return steps, None
-    return [], "LightGBM could not generate benchmark predictions."
+    rows = range(start_idx, len(df))
+    # Features only look backwards, so row i-1 holds what was known before session i.
+    features = _build_features(df)[feature_names].iloc[start_idx - 1: len(df) - 1].to_numpy()
+    features = np.where(np.isnan(features), medians, features)
+    return _steps_from_returns(df, rows, reg.predict(features)), None
 
 
-def _model_from_cache_or_fit(asset: str, train_df: pd.DataFrame) -> Dict:
-    cached = get_lightgbm_model(asset, settings.MODEL_SAVE_PATH)
-    if cached is not None and not is_legacy_model(cached):
-        feature_names = list(cached["features"])
-        feat_train = _build_features(train_df)[feature_names].replace([np.inf, -np.inf], np.nan)
-        clean = feat_train.dropna()
-        medians = clean.median().values if not clean.empty else np.zeros(len(feature_names))
-        return {
-            "clf": cached["clf"],
-            "reg": cached["reg"],
-            "features": feature_names,
-            "medians": medians,
-        }
-
-    clf, reg, feature_names, medians = _fit_lightgbm(train_df)
+def _baseline(df: pd.DataFrame) -> Optional[Dict]:
+    """What you would score over the same sessions without any model."""
+    start_idx, _ = _recent_window(df)
+    close = df["close"].astype(float).to_numpy()
+    previous, actual = close[start_idx - 1: len(close) - 1], close[start_idx:]
+    if not len(actual):
+        return None
     return {
-        "clf": clf,
-        "reg": reg,
-        "features": feature_names,
-        "medians": medians,
+        "label": "No model",
+        "always_up_accuracy": round(float(np.mean(actual > previous) * 100), 2),
+        "no_change_mae": round(float(np.mean(np.abs(actual - previous))), 4),
+        "total_predictions": len(actual),
     }
 
 
@@ -372,7 +342,7 @@ def _ensemble_from_steps(nhits_steps: List[StepPrediction], lightgbm_steps: List
 
 
 def evaluate_model_stack(df: pd.DataFrame, asset: str, period: str = "1y") -> Dict:
-    df = df.copy().reset_index(drop=True)
+    df = closed_candles(df).reset_index(drop=True)
     if df.empty or len(df) < max(80, settings.MODEL_LOOKBACK_WINDOW + 30):
         reason = "Insufficient data for model benchmark analysis."
         unavailable = _insufficient_df_payload("N-HiTS", reason)
@@ -411,8 +381,9 @@ def evaluate_model_stack(df: pd.DataFrame, asset: str, period: str = "1y") -> Di
     ensemble_steps = _ensemble_from_steps(nhits_steps, lightgbm_steps)
 
     note = (
-        f"Recent holdout benchmark over the last {test_window} sessions using "
-        f"saved/current models without retraining on every request."
+        f"Holdout over the last {test_window} finished sessions. LightGBM is refitted on "
+        f"earlier data only. N-HiTS uses the saved model, whose training was tuned on "
+        f"recent sessions, so its score is slightly flattering."
     )
 
     methods = {
@@ -454,6 +425,7 @@ def evaluate_model_stack(df: pd.DataFrame, asset: str, period: str = "1y") -> Di
         "asset": asset,
         "period": period,
         "methods": methods,
+        "baseline": _baseline(df),
         "leaderboard": leaderboard,
         "best_method": best_method["key"] if best_method["status"] == "ok" else None,
         "best_method_label": best_method["label"] if best_method["status"] == "ok" else None,

@@ -3,18 +3,37 @@ Deep Stock Insights - Database Setup
 SQLAlchemy engine, session factory, and base model class.
 """
 
-from sqlalchemy import create_engine
+from pathlib import Path
+
+from sqlalchemy import create_engine, event
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import declarative_base
 from sqlalchemy.orm import sessionmaker
 from app.config import settings
 
+_url = make_url(settings.DATABASE_URL)
+IS_SQLITE = _url.get_backend_name() == "sqlite"
+
+if IS_SQLITE and _url.database and _url.database != ":memory:":
+    Path(_url.database).parent.mkdir(parents=True, exist_ok=True)
+
 # SQLite engine — swap DATABASE_URL in .env for PostgreSQL in production
 engine = create_engine(
-    settings.DATABASE_URL,
-    connect_args={"check_same_thread": False} if "sqlite" in settings.DATABASE_URL else {},
+    _url,
+    connect_args={"check_same_thread": False, "timeout": 30} if IS_SQLITE else {},
     echo=settings.DB_ECHO,   # every SQL statement to the log: slow, so opt-in only
     pool_pre_ping=True,
 )
+
+if IS_SQLITE:
+    @event.listens_for(engine, "connect")
+    def _tune_sqlite(dbapi_connection, _record):
+        """WAL lets pages read while a background job writes."""
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA synchronous=NORMAL")
+        cursor.close()
+
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 

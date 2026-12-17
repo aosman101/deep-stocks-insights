@@ -3,7 +3,7 @@ Deep Stock Insights - Prediction & Signal Models
 Stores N-HiTS predictions (actual) and analytics estimates for audit/tracking.
 """
 
-from sqlalchemy import Column, Integer, String, Float, DateTime, Boolean, Text, ForeignKey
+from sqlalchemy import Column, Integer, String, Float, DateTime, Boolean, Text, ForeignKey, Index
 from sqlalchemy.sql import func
 from app.database import Base
 
@@ -15,6 +15,10 @@ class Prediction(Base):
                      'estimated' — analytics/statistical estimate
     """
     __tablename__ = "predictions"
+    __table_args__ = (
+        # "Latest forecast of this model for this asset", the site's most common query.
+        Index("ix_predictions_lookup", "asset", "model_key", "prediction_type", "created_at"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     asset = Column(String(16), nullable=False, index=True)        # "BTC" | "GOLD"

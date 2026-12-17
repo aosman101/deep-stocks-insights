@@ -212,7 +212,7 @@ class DeepStockNHITS:
             epochs=epochs,
             batch_size=effective_batch_size,
             callbacks=callbacks,
-            verbose=1,
+            verbose=0,
             shuffle=False,
         )
 
@@ -252,10 +252,11 @@ class DeepStockNHITS:
         if self.model is None or not self.is_trained:
             raise RuntimeError(f"Model [{self.asset}] is not trained.")
 
-        preds = np.array([
-            self.model(X, training=True).numpy()
-            for _ in range(n_samples)
-        ])
+        # One batch of repeated windows. Keras draws an independent dropout mask for
+        # every row, so this equals n_samples separate passes at a fraction of the cost.
+        batch = np.repeat(np.asarray(X, dtype=np.float32), n_samples, axis=0)
+        preds = self.model(batch, training=True).numpy()
+        preds = preds.reshape(len(X), n_samples, -1).swapaxes(0, 1)
 
         mean_pred = preds.mean(axis=0)
         lower = np.percentile(preds, 5, axis=0)
@@ -270,7 +271,9 @@ class DeepStockNHITS:
 
     def save(self):
         os.makedirs(self.save_dir, exist_ok=True)
-        self.model.save_weights(self._weights_path())
+        tmp_path = os.path.join(self.save_dir, f".tmp_nhits_{self.asset.lower()}.weights.h5")
+        self.model.save_weights(tmp_path)
+        os.replace(tmp_path, self._weights_path())
         with open(self._meta_path(), "w") as f:
             f.write(self.version)
         logger.info(f"[{self.asset}] Saved N-HiTS weights → {self._weights_path()}")
@@ -306,32 +309,37 @@ class DeepStockNHITS:
 _model_registry: Dict[str, "DeepStockNHITS"] = {}
 
 
-def get_model(
-    asset: str,
-    save_dir: str = "./models",
-    n_features: Optional[int] = None,
-) -> DeepStockNHITS:
-    """
-    Return the singleton N-HiTS model instance for the given asset.
-    """
+def create_model(asset: str, n_features: Optional[int] = None) -> "DeepStockNHITS":
+    """A new, untrained N-HiTS instance configured from the app settings."""
+    from app.config import settings
+    from app.ml.preprocessing import ENHANCED_FEATURES
+
+    asset = asset.upper()
+    return DeepStockNHITS(
+        asset=asset,
+        lookback=settings.MODEL_LOOKBACK_WINDOW,
+        n_features=n_features or len(ENHANCED_FEATURES),
+        hidden_dim=settings.MODEL_NHITS_HIDDEN_DIM,
+        mlp_layers=settings.MODEL_NHITS_MLP_LAYERS,
+        pooling_levels=settings.MODEL_NHITS_POOLING,
+        dropout=settings.MODEL_DROPOUT,
+        learning_rate=settings.MODEL_LEARNING_RATE,
+        batch_size=settings.MODEL_BATCH_SIZE,
+        save_dir=settings.MODEL_SAVE_PATH,
+    )
+
+
+def get_model(asset: str, n_features: Optional[int] = None) -> "DeepStockNHITS":
+    """The serving N-HiTS model for an asset, loaded from disk on first use."""
     asset = asset.upper()
     if asset not in _model_registry:
-        from app.config import settings
-        from app.ml.preprocessing import ENHANCED_FEATURES
-
-        model = DeepStockNHITS(
-            asset=asset,
-            lookback=settings.MODEL_LOOKBACK_WINDOW,
-            n_features=n_features or len(ENHANCED_FEATURES),
-            hidden_dim=settings.MODEL_NHITS_HIDDEN_DIM,
-            mlp_layers=settings.MODEL_NHITS_MLP_LAYERS,
-            pooling_levels=settings.MODEL_NHITS_POOLING,
-            dropout=settings.MODEL_DROPOUT,
-            learning_rate=settings.MODEL_LEARNING_RATE,
-            batch_size=settings.MODEL_BATCH_SIZE,
-            save_dir=settings.MODEL_SAVE_PATH,
-        )
+        model = create_model(asset, n_features)
         model.build()
         model.load()
         _model_registry[asset] = model
     return _model_registry[asset]
+
+
+def set_model(asset: str, model: "DeepStockNHITS"):
+    """Make a newly trained model the serving one."""
+    _model_registry[asset.upper()] = model

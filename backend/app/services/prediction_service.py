@@ -15,7 +15,7 @@ import logging
 import os
 import time
 from datetime import datetime
-from typing import Dict, Iterable, Optional
+from typing import Dict, Optional
 
 import numpy as np
 import pandas as pd
@@ -23,15 +23,19 @@ import pandas as pd
 from app.config import settings
 from app.ml.preprocessing import PreprocessorSchemaError, StockPreprocessor
 from app.services.asset_registry import has_nhits, has_tft
+from app.services.candles import closed_candles
 from app.services.indicators_service import compute_indicators, ema, line_of_best_fit, sma
 from app.services.market_service import get_historical_data
 from app.services.model_output_service import (
+    Z_90,
     apply_plausibility_guard,
     build_model_response,
     build_prediction_item,
     build_risk_summary,
-    build_workspace_response,
     daily_volatility_pct,
+    direction_confidence,
+    forecast_range,
+    forecast_volatility_pct,
     get_model_label,
 )
 from app.services.prediction_record_service import new_prediction_run_id
@@ -41,9 +45,7 @@ logger = logging.getLogger(__name__)
 
 _preprocessors: Dict[str, StockPreprocessor] = {}
 _sequence_input_cache: Dict[str, tuple[float, np.ndarray]] = {}
-_runtime_warm_cache: Dict[str, tuple[float, Dict]] = {}
 SEQUENCE_INPUT_CACHE_TTL_SECONDS = 900
-RUNTIME_WARM_CACHE_TTL_SECONDS = 1800
 
 ENSEMBLE_BASE_WEIGHTS = {
     "nhits": 1.15,
@@ -100,23 +102,10 @@ def _get_cached_sequence_inputs(cache_key: Optional[str]) -> Optional[np.ndarray
 def _set_cached_sequence_inputs(cache_key: Optional[str], X: np.ndarray):
     if not cache_key:
         return
+    now = time.monotonic()
+    for stale in [k for k, entry in list(_sequence_input_cache.items()) if entry[0] <= now]:
+        _sequence_input_cache.pop(stale, None)
     _sequence_input_cache[cache_key] = (time.monotonic() + SEQUENCE_INPUT_CACHE_TTL_SECONDS, X)
-
-
-def _warm_cache_key(asset: str, model_keys: Iterable[str]) -> str:
-    normalized = ",".join(sorted({model.lower() for model in model_keys}))
-    return f"{asset.upper()}:{normalized}"
-
-
-def _get_cached_warm_runtime(cache_key: str) -> Optional[Dict]:
-    entry = _runtime_warm_cache.get(cache_key)
-    if entry and entry[0] > time.monotonic():
-        return entry[1]
-    return None
-
-
-def _set_cached_warm_runtime(cache_key: str, payload: Dict):
-    _runtime_warm_cache[cache_key] = (time.monotonic() + RUNTIME_WARM_CACHE_TTL_SECONDS, payload)
 
 
 def generate_signal(
@@ -150,21 +139,29 @@ def _supports_sequence_model(asset: str, model_key: str) -> bool:
     return False
 
 
-def _get_sequence_model(asset: str, model_key: str, n_features: int):
+def _sequence_module(model_key: str):
     if model_key == "nhits":
-        from app.ml.nhits_model import get_model
+        from app.ml import nhits_model as module
     elif model_key == "tft":
-        from app.ml.tft_model import get_model
+        from app.ml import tft_model as module
     else:
         raise ValueError(f"Unsupported sequence model: {model_key}")
-    return get_model(asset, n_features=n_features)
+    return module
 
 
-def _sequence_model_note(model_key: str, lower: float, upper: float) -> str:
+def _get_sequence_model(asset: str, model_key: str, n_features: int):
+    return _sequence_module(model_key).get_model(asset, n_features=n_features)
+
+
+def _sequence_model_note(model_key: str, lower: Optional[float], upper: Optional[float]) -> str:
     label = get_model_label(model_key)
+    price_range = (
+        f"90% range from recent volatility and model uncertainty: [{lower:.2f}, {upper:.2f}]. "
+        if lower is not None and upper is not None
+        else ""
+    )
     return (
-        f"{label} prediction using {settings.MODEL_LOOKBACK_WINDOW}-day window. "
-        f"MC Dropout uncertainty: [{lower:.2f}, {upper:.2f}]. "
+        f"{label} prediction using {settings.MODEL_LOOKBACK_WINDOW}-day window. {price_range}"
         "Use predictions as one of many tools in your research."
     )
 
@@ -187,59 +184,6 @@ def _input_window_end(df: pd.DataFrame) -> Optional[datetime]:
         return None
     value = pd.to_datetime(df["timestamp"].iloc[-1]).to_pydatetime()
     return value.replace(tzinfo=None) if value.tzinfo else value
-
-
-async def warm_prediction_runtime(asset: str, model_keys: Optional[Iterable[str]] = None) -> Dict:
-    """
-    Prime the hottest runtime dependencies for an asset so scheduled refreshes
-    and the first user request do not both pay the cold-start cost.
-    """
-    asset = asset.upper()
-    model_keys = [model.lower() for model in (model_keys or ("ensemble", "lightgbm", "analytics"))]
-    cache_key = _warm_cache_key(asset, model_keys)
-    cached = _get_cached_warm_runtime(cache_key)
-    if cached is not None:
-        return cached
-
-    payload = {
-        "asset": asset,
-        "history_cached": False,
-        "preprocessor_ready": False,
-        "sequence_models": {},
-        "lightgbm_ready": False,
-    }
-
-    df_2y = await get_historical_data(asset, period="2y")
-    await get_historical_data(asset, period="1y")
-    payload["history_cached"] = not df_2y.empty
-
-    if not df_2y.empty:
-        try:
-            payload["preprocessor_ready"] = any(
-                get_preprocessor(asset, key).fitted for key in ("nhits", "tft")
-            )
-            for sequence_key in ("nhits", "tft"):
-                if sequence_key in model_keys and _supports_sequence_model(asset, sequence_key):
-                    _, model, _, error = await _ensure_sequence_model_ready(asset, sequence_key, df_2y)
-                    payload["sequence_models"][sequence_key] = {
-                        "ready": error is None and model is not None and model.is_trained,
-                        "version": getattr(model, "version", None) if model is not None else None,
-                        "error": error,
-                    }
-        except Exception as exc:
-            logger.warning(f"[{asset}] Runtime warm-up failed for sequence models: {exc}")
-
-        if "lightgbm" in model_keys or "ensemble" in model_keys:
-            try:
-                from app.services.lightgbm_service import get_lightgbm_model
-
-                model = get_lightgbm_model(asset, settings.MODEL_SAVE_PATH)
-                payload["lightgbm_ready"] = model is not None
-            except Exception as exc:
-                logger.warning(f"[{asset}] Runtime warm-up failed for LightGBM: {exc}")
-
-    _set_cached_warm_runtime(cache_key, payload)
-    return payload
 
 
 async def _ensure_sequence_model_ready(asset: str, model_key: str, df: pd.DataFrame):
@@ -283,8 +227,13 @@ def _scale_sequence_predictions(
     mae_approx: float,
     horizons: list[str],
     daily_vol_pct: Optional[float] = None,
+    forecast_vol_pct: Optional[float] = None,
 ) -> tuple[list[Dict], Dict[str, Dict], Dict[str, float]]:
     delta_1d = predicted_close_1d - current_price
+    # MC dropout only measures how unsure the network is about its own output, which
+    # is far smaller than how much the market moves. The range needs both.
+    model_sd_pct = abs(mc_close_upper_1d - mc_close_lower_1d) / (2 * Z_90) / current_price * 100
+    confidence = direction_confidence(delta_1d / current_price * 100, forecast_vol_pct, model_sd_pct)
     predictions: list[Dict] = []
     by_horizon: Dict[str, Dict] = {}
 
@@ -293,17 +242,9 @@ def _scale_sequence_predictions(
             continue
 
         pred_close = current_price + delta_1d * np.sqrt(days)
-        if days > 1:
-            mc_lower_h = current_price + (mc_close_lower_1d - current_price) * np.sqrt(days)
-            mc_upper_h = current_price + (mc_close_upper_1d - current_price) * np.sqrt(days)
-        else:
-            mc_lower_h = mc_close_lower_1d
-            mc_upper_h = mc_close_upper_1d
-
-        if mc_lower_h > mc_upper_h:
-            mc_lower_h, mc_upper_h = mc_upper_h, mc_lower_h
-
-        confidence = max(0, min(100, 100 * (1 - (mc_upper_h - mc_lower_h) / current_price * 5)))
+        mc_lower_h, mc_upper_h = forecast_range(
+            pred_close, current_price, forecast_vol_pct, days=days, model_sd_pct=model_sd_pct
+        )
         signal, strength, change_pct = generate_signal(current_price, pred_close, mae_approx)
 
         item = build_prediction_item(
@@ -343,6 +284,15 @@ async def run_sequence_prediction(
     asset: str,
     horizon: str = "1d",
     model_key: str = "nhits",
+    df: Optional[pd.DataFrame] = None,
+) -> Dict:
+    return await _run_sequence(asset, model_key, [horizon], df)
+
+
+async def _run_sequence(
+    asset: str,
+    model_key: str,
+    horizons: list[str],
     df: Optional[pd.DataFrame] = None,
 ) -> Dict:
     asset = asset.upper()
@@ -396,8 +346,9 @@ async def run_sequence_prediction(
         mc_close_lower_1d=mc_close_lower_1d,
         mc_close_upper_1d=mc_close_upper_1d,
         mae_approx=mae_approx,
-        horizons=[horizon],
+        horizons=horizons,
         daily_vol_pct=daily_volatility_pct(df),
+        forecast_vol_pct=forecast_volatility_pct(df),
     )
 
     primary = predictions[0]
@@ -424,78 +375,7 @@ async def run_multi_horizon_prediction(
     model_key: str = "nhits",
     df: Optional[pd.DataFrame] = None,
 ) -> Dict:
-    asset = asset.upper()
-    model_key = model_key.lower()
-
-    if not _supports_sequence_model(asset, model_key):
-        return build_model_response(
-            asset=asset,
-            model_key=model_key,
-            status="unsupported",
-            message=f"{get_model_label(model_key)} is available only for featured assets.",
-        )
-
-    df = df if df is not None else await get_historical_data(asset, period="2y")
-    if df.empty or len(df) < settings.MODEL_LOOKBACK_WINDOW + 10:
-        return build_model_response(
-            asset=asset,
-            model_key=model_key,
-            status="error",
-            message=f"Insufficient data for {asset} {get_model_label(model_key)} prediction",
-        )
-
-    proc, model, X, error = await _ensure_sequence_model_ready(asset, model_key, df)
-    if error:
-        return build_model_response(
-            asset=asset,
-            model_key=model_key,
-            status="untrained",
-            current_price=float(df["close"].iloc[-1]) if not df.empty else None,
-            message=error,
-        )
-
-    current_price = float(df["close"].iloc[-1])
-    scaled_pred = model.predict(X)
-    predicted_close_1d = proc.predicted_close(scaled_pred, current_price)
-    predicted_volume = proc.predicted_volume(scaled_pred, df)
-
-    mc_mean, mc_lower, mc_upper = model.mc_dropout_predict(X, n_samples=50)
-    del mc_mean
-    mc_close_lower_1d = proc.predicted_close(mc_lower, current_price)
-    mc_close_upper_1d = proc.predicted_close(mc_upper, current_price)
-    mae_approx = _compute_mae(df)
-
-    predictions, by_horizon, uncertainty = _scale_sequence_predictions(
-        asset=asset,
-        model_key=model_key,
-        model_version=model.version,
-        current_price=current_price,
-        predicted_close_1d=predicted_close_1d,
-        predicted_volume=predicted_volume,
-        mc_close_lower_1d=mc_close_lower_1d,
-        mc_close_upper_1d=mc_close_upper_1d,
-        mae_approx=mae_approx,
-        horizons=["1d", "3d", "7d"],
-        daily_vol_pct=daily_volatility_pct(df),
-    )
-
-    primary = by_horizon["1d"]
-    response = build_model_response(
-        asset=asset,
-        model_key=model_key,
-        status="ok",
-        current_price=current_price,
-        prediction=primary,
-        predictions=predictions,
-        model_version=model.version,
-        prediction_type="actual",
-        risk=_build_risk(asset, current_price, primary.get("signal", "HOLD"), df),
-        uncertainty=uncertainty,
-        notes=primary.get("notes"),
-    )
-    response["run_id"] = new_prediction_run_id(model_key)
-    response["input_window_end"] = _input_window_end(df)
-    return response
+    return await _run_sequence(asset, model_key, ["1d", "3d", "7d"], df)
 
 
 async def run_lightgbm_model_prediction(
@@ -529,6 +409,7 @@ async def run_lightgbm_model_prediction(
             message=result.get("message", "LightGBM prediction is unavailable."),
         )
 
+    lower, upper = forecast_range(result["predicted_price"], current_price, forecast_volatility_pct(df))
     prediction = build_prediction_item(
         asset=asset,
         model_key="lightgbm",
@@ -543,6 +424,8 @@ async def run_lightgbm_model_prediction(
         signal=result.get("signal"),
         signal_strength=min(max((result.get("confidence", 0.0) / 100), 0.0), 1.0),
         model_version=result.get("model_version"),
+        mc_lower=lower,
+        mc_upper=upper,
         notes="LightGBM next-close forecast with directional class probabilities and feature importance.",
         created_at=datetime.utcnow(),
     )
@@ -559,7 +442,7 @@ async def run_lightgbm_model_prediction(
         model_version=result.get("model_version"),
         prediction_type="actual",
         risk=risk,
-        uncertainty=None,
+        uncertainty={"lower": lower, "median": result["predicted_price"], "upper": upper},
         probabilities=result.get("signal_probabilities"),
         feature_importance=result.get("top_features"),
         notes=prediction.get("notes"),
@@ -572,7 +455,13 @@ async def run_lightgbm_model_prediction(
 async def run_ensemble_prediction(
     asset: str,
     df: Optional[pd.DataFrame] = None,
+    components: Optional[Dict[str, Dict]] = None,
 ) -> Dict:
+    """
+    Confidence-weighted blend of the available models. Pass `components`
+    ({model_key: response}) to reuse predictions that were already made in the same
+    refresh; only the missing models are run.
+    """
     asset = asset.upper()
     df = df if df is not None else await get_historical_data(asset, period="2y")
     if df.empty:
@@ -583,12 +472,16 @@ async def run_ensemble_prediction(
             message=f"No data found for {asset}",
         )
 
+    done = components or {}
     candidate_payloads: list[Dict] = []
-    if has_nhits(asset):
-        candidate_payloads.append(await run_sequence_prediction(asset, horizon="1d", model_key="nhits", df=df))
-    if has_tft(asset):
-        candidate_payloads.append(await run_sequence_prediction(asset, horizon="1d", model_key="tft", df=df))
-    candidate_payloads.append(await run_lightgbm_model_prediction(asset, auto_train=False, df=df))
+    for sequence_key, supported in (("nhits", has_nhits(asset)), ("tft", has_tft(asset))):
+        if supported:
+            candidate_payloads.append(
+                done.get(sequence_key) or await run_sequence_prediction(asset, model_key=sequence_key, df=df)
+            )
+    candidate_payloads.append(
+        done.get("lightgbm") or await run_lightgbm_model_prediction(asset, auto_train=False, df=df)
+    )
 
     usable = [payload for payload in candidate_payloads if payload.get("status") == "ok" and payload.get("prediction")]
     if not usable:
@@ -630,11 +523,10 @@ async def run_ensemble_prediction(
     mae_candidates = [payload.get("mae_at_time") for payload in usable if payload.get("mae_at_time") is not None]
     mae_approx = float(np.mean(mae_candidates)) if mae_candidates else _compute_mae(df)
     signal, strength, change_pct = generate_signal(current_price, predicted_close, mae_approx)
-    uncertainty = {
-        "lower": min(price for price, _ in weighted_predictions),
-        "median": predicted_close,
-        "upper": max(price for price, _ in weighted_predictions),
-    }
+    lower, upper = forecast_range(
+        predicted_close, current_price, forecast_volatility_pct(df), model_sd_pct=disagreement_pct
+    )
+    uncertainty = {"lower": lower, "median": predicted_close, "upper": upper}
     notes = (
         "Confidence-weighted ensemble of "
         + ", ".join(component["model_key"] for component in components)
@@ -678,37 +570,6 @@ async def run_ensemble_prediction(
     response["run_id"] = new_prediction_run_id("ensemble")
     response["input_window_end"] = _input_window_end(df)
     return response
-
-
-async def run_prediction_workspace(asset: str) -> Dict:
-    asset = asset.upper()
-    df = await get_historical_data(asset, period="2y")
-    if df.empty:
-        return build_workspace_response(
-            asset=asset,
-            current_price=None,
-            models=[
-                build_model_response(
-                    asset=asset,
-                    model_key="lightgbm",
-                    status="error",
-                    message=f"No data found for {asset}",
-                )
-            ],
-        )
-
-    models = [await run_lightgbm_model_prediction(asset, df=df)]
-    if has_nhits(asset):
-        models.insert(0, await run_multi_horizon_prediction(asset, model_key="nhits", df=df))
-    if has_tft(asset):
-        insert_at = 1 if has_nhits(asset) else 0
-        models.insert(insert_at, await run_multi_horizon_prediction(asset, model_key="tft", df=df))
-    models.append(await run_ensemble_prediction(asset, df=df))
-    return build_workspace_response(asset=asset, models=models, current_price=float(df["close"].iloc[-1]))
-
-
-async def run_lstm_prediction(asset: str, horizon: str = "1d") -> Dict:
-    return await run_sequence_prediction(asset, horizon=horizon, model_key="nhits")
 
 
 async def run_analytics_prediction(asset: str) -> Dict:
@@ -758,7 +619,7 @@ async def run_analytics_prediction(asset: str) -> Dict:
         ensemble_signal = "HOLD"
         confidence = 60 - abs(ensemble_change_pct) * 5
 
-    returns = close.pct_change().dropna()
+    returns = np.log(close).diff().dropna()
     mu = float(returns.mean())
     sigma = float(returns.std())
     n_sims = 1000
@@ -807,28 +668,30 @@ async def train_model(
     )
 
     try:
-        df = await get_historical_data(asset, period=period)
+        df = closed_candles(await get_historical_data(asset, period=period))
         if df.empty or len(df) < settings.MODEL_LOOKBACK_WINDOW + 50:
-            return {"error": f"Insufficient historical data for {asset} ({len(df)} rows)"}
+            return {
+                "asset": asset,
+                "status": "error",
+                "model_key": model_key,
+                "message": f"Insufficient historical data for {asset} ({len(df)} rows)",
+            }
 
+        module = _sequence_module(model_key)
         proc = StockPreprocessor(lookback=settings.MODEL_LOOKBACK_WINDOW)
         proc.load_error = None
-        X_train, y_train, X_val, y_val = proc.fit_transform(df)
 
-        model = _get_sequence_model(asset, model_key, n_features=len(proc.feature_names))
-        if model.model is None or model.n_features != len(proc.feature_names):
-            model.n_features = len(proc.feature_names)
-            model.build()
+        def fit():
+            # A separate instance, so the live model keeps serving while this one trains.
+            X_train, y_train, X_val, y_val = proc.fit_transform(df)
+            model = module.create_model(asset, n_features=len(proc.feature_names))
+            outcome = model.train(X_train, y_train, X_val, y_val, epochs=epochs)
+            # Save the scalers only once the weights that match them are saved.
+            proc.save(preprocessor_path(asset, model_key))
+            return model, outcome
 
-        loop = asyncio.get_running_loop()
-        result = await loop.run_in_executor(
-            None,
-            lambda: model.train(X_train, y_train, X_val, y_val, epochs=epochs),
-        )
-
-        # Save the scalers only once the weights that match them are saved.
-        os.makedirs(settings.MODEL_SAVE_PATH, exist_ok=True)
-        proc.save(preprocessor_path(asset, model_key))
+        model, result = await asyncio.to_thread(fit)
+        module.set_model(asset, model)
         _preprocessors[f"{asset}:{model_key}"] = proc
         _sequence_input_cache.clear()
 
@@ -866,7 +729,7 @@ async def train_any_model(
                 "status": "error",
                 "message": f"Insufficient historical data for {asset} ({len(df)} rows)",
             }
-        result = train_lightgbm(asset, df, settings.MODEL_SAVE_PATH)
+        result = await asyncio.to_thread(train_lightgbm, asset, df, settings.MODEL_SAVE_PATH)
         result["asset"] = asset
         result["model_key"] = model_key
         result["model_version"] = result.get("version")
