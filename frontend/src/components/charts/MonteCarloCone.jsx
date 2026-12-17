@@ -17,7 +17,7 @@ function MCTooltip({ active, payload, label }) {
       <p className="text-gray-400 mb-1">{label}</p>
       {payload.map((p, i) => p.value != null && (
         <p key={i} style={{ color: p.color }}>
-          {p.name}: <span className="font-mono">${Number(p.value).toLocaleString('en-US', { maximumFractionDigits: 2 })}</span>
+          {p.name}: <span className="font-mono">{[].concat(p.value).map(v => `$${Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 })}`).join(' – ')}</span>
         </p>
       ))}
     </div>
@@ -40,14 +40,12 @@ export default function MonteCarloCone({ historicalData = [], projectionData = [
     median: d.median,
   }))
 
-  const combined = [
-    ...histFormatted,
-    // connector: last historical price as start of projection
-    ...(projFormatted.length && histFormatted.length
-      ? [{ date: histFormatted[histFormatted.length - 1].date, connector: histFormatted[histFormatted.length - 1].close }]
-      : []),
-    ...projFormatted,
-  ]
+  // The projection starts from the last real price, so the cone joins the line.
+  const last = histFormatted[histFormatted.length - 1]
+  if (last && projFormatted.length) {
+    Object.assign(last, { median: last.close, p5_p95: [last.close, last.close], p25_p75: [last.close, last.close] })
+  }
+  const combined = [...histFormatted, ...projFormatted]
 
   return (
     <ResponsiveContainer width="100%" height={height}>
@@ -75,8 +73,9 @@ export default function MonteCarloCone({ historicalData = [], projectionData = [
           tick={{ fill: '#6b7280', fontSize: 10 }}
           tickLine={false}
           axisLine={false}
-          tickFormatter={v => v >= 1000 ? `$${(v/1000).toFixed(1)}k` : `$${v.toFixed(0)}`}
+          tickFormatter={v => v >= 1000 ? `$${(v/1000).toFixed(1)}k` : `$${v.toFixed(v < 10 ? 2 : 0)}`}
           width={60}
+          domain={['auto', 'auto']}
         />
         <Tooltip content={<MCTooltip />} />
         <Legend wrapperStyle={{ fontSize: '11px', color: '#9ca3af' }} />

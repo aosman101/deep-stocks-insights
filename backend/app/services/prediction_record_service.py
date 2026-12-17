@@ -104,9 +104,16 @@ def persist_model_response(
     input_window_end = input_window_end or _coerce_datetime(response.get("input_window_end")) or generated_at
     standard_risk = (response.get("risk") or {}).get("standard", {})
 
+    uncertainty = response.get("uncertainty") or {}
+
     persisted_rows: list[Prediction] = []
     for item in items:
+        # The ensemble has one horizon, so its range sits on the response, not the item.
+        lower = item.get("mc_lower") if item.get("mc_lower") is not None else uncertainty.get("lower")
+        upper = item.get("mc_upper") if item.get("mc_upper") is not None else uncertainty.get("upper")
         row = Prediction(
+            range_lower=lower,
+            range_upper=upper,
             asset=(item.get("asset") or response.get("asset") or "").upper(),
             prediction_type=prediction_type,
             model_key=model_key,

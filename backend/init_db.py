@@ -22,6 +22,8 @@ ADDITIVE_SCHEMA_UPDATES = {
         ("run_id", "ALTER TABLE predictions ADD COLUMN run_id VARCHAR(64)"),
         ("trigger_source", "ALTER TABLE predictions ADD COLUMN trigger_source VARCHAR(32) DEFAULT 'manual'"),
         ("input_window_end", "ALTER TABLE predictions ADD COLUMN input_window_end DATETIME"),
+        ("range_lower", "ALTER TABLE predictions ADD COLUMN range_lower FLOAT"),
+        ("range_upper", "ALTER TABLE predictions ADD COLUMN range_upper FLOAT"),
     ],
     "model_metrics": [
         ("model_key", "ALTER TABLE model_metrics ADD COLUMN model_key VARCHAR(32) DEFAULT 'nhits'"),

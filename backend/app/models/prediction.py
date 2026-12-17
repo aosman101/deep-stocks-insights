@@ -34,6 +34,8 @@ class Prediction(Base):
     predicted_volume = Column(Float, nullable=True)
     predicted_change_pct = Column(Float, nullable=True)           # % change vs current
     confidence = Column(Float, nullable=True)                     # 0-100
+    range_lower = Column(Float, nullable=True)                    # 90% price range
+    range_upper = Column(Float, nullable=True)
 
     # Context at prediction time
     current_price = Column(Float, nullable=True)

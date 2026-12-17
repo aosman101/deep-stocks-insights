@@ -55,6 +55,8 @@ def _prediction_item_from_row(row: Prediction) -> dict:
         "predicted_volume": row.predicted_volume,
         "predicted_change_pct": row.predicted_change_pct,
         "confidence": row.confidence,
+        "mc_lower": row.range_lower,
+        "mc_upper": row.range_upper,
         "current_price": row.current_price,
         "prediction_horizon": row.prediction_horizon,
         "signal": row.signal,
@@ -70,6 +72,20 @@ def _prediction_item_from_row(row: Prediction) -> dict:
         "trigger_source": row.trigger_source,
         "input_window_end": row.input_window_end,
     }
+
+
+def _risk_from_stored(item: dict) -> dict:
+    """
+    All three risk tiers. Only the standard one is stored, with its stop two ATRs from
+    the price, so that distance gives the other tiers back.
+    """
+    from app.services.model_output_service import build_risk_summary
+    from app.services.risk_service import compute_risk_levels
+
+    price, stop = item.get("current_price"), item.get("stop_loss")
+    atr = abs(price - stop) / 2 if price and stop else None
+    signal = (item.get("signal") or "HOLD") if atr else "HOLD"
+    return build_risk_summary(compute_risk_levels(item["asset"], price or 0.0, signal, atr))
 
 
 def _cached_response_from_rows(rows: list[Prediction]) -> dict:
@@ -100,14 +116,12 @@ def _cached_response_from_rows(rows: list[Prediction]) -> dict:
         "signal": primary.get("signal"),
         "confidence": primary.get("confidence"),
         "prediction_horizon": primary.get("prediction_horizon"),
-        "risk": {
-            "standard": {
-                "stop_loss": primary.get("stop_loss"),
-                "take_profit": primary.get("take_profit"),
-                "risk_reward_ratio": primary.get("risk_reward_ratio"),
-            }
-        },
-        "uncertainty": None,
+        "risk": _risk_from_stored(primary),
+        "uncertainty": {
+            "lower": primary.get("mc_lower"),
+            "median": primary.get("predicted_close"),
+            "upper": primary.get("mc_upper"),
+        } if primary.get("mc_lower") is not None else None,
         "run_id": primary.get("run_id"),
         "trigger_source": primary.get("trigger_source"),
         "input_window_end": primary.get("input_window_end"),

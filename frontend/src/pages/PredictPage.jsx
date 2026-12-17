@@ -553,7 +553,13 @@ export default function PredictPage() {
                       Stop-loss and take-profit levels derived from ATR volatility bands.
                     </p>
                   </div>
-                  <RiskPanel risk={activePayload.risk} />
+                  {activePrediction.signal === 'HOLD' ? (
+                    <p className="rounded-xl bg-surface-hover px-4 py-3 text-sm text-gray-400">
+                      The signal is HOLD, so there is no trade to set a stop-loss or take-profit for.
+                    </p>
+                  ) : (
+                    <RiskPanel risk={activePayload.risk} />
+                  )}
                 </div>
               )}
 
@@ -623,17 +629,17 @@ export default function PredictPage() {
                   Monte Carlo Simulation
                 </h2>
                 <p className="mt-1 text-xs text-gray-500">
-                  {mcData.simulations ?? 200} simulated price paths showing confidence intervals over {mcData.projection?.length ?? 7} days.
+                  {mcData.n_simulations} simulated price paths over the next {mcData.horizon_days} days, based on this asset’s past returns. No model is involved.
                 </p>
               </div>
               <MonteCarloCone historicalData={histData} projectionData={mcData.projection} height={280} />
-              {mcData.summary && (
+              {mcData.final_price_stats && (
                 <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
                   {[
-                    { label: 'Mean', value: mcData.summary.mean },
-                    { label: 'Median', value: mcData.summary.median },
-                    { label: 'P5 (bear)', value: mcData.summary.p5 },
-                    { label: 'P95 (bull)', value: mcData.summary.p95 },
+                    { label: 'Mean', value: mcData.final_price_stats.mean },
+                    { label: 'Median', value: mcData.final_price_stats.median },
+                    { label: 'P5 (bear)', value: mcData.final_price_stats.p5 },
+                    { label: 'P95 (bull)', value: mcData.final_price_stats.p95 },
                   ].map(({ label, value }) => (
                     <div key={label} className="rounded-lg bg-surface-hover px-3 py-2 text-center">
                       <p className="text-gray-500">{label}</p>

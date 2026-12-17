@@ -88,6 +88,31 @@ def test_benchmark_stays_complete_after_a_restart(client, auth):
         runtime_snapshot_service._evaluation_snapshots.clear()   # what a restart does
 
 
+def test_saved_forecast_keeps_its_range_and_risk_levels(client):
+    from app.database import SessionLocal
+    from app.routers.predictions import _cached_response_from_rows
+    from app.services import model_output_service as output
+    from app.services.prediction_record_service import latest_prediction_run, persist_model_response
+    from app.services.risk_service import compute_risk_levels
+
+    risk = output.build_risk_summary(compute_risk_levels("PLTR", 100.0, "BUY", 2.0))
+    item = output.build_prediction_item(
+        asset="PLTR", model_key="lightgbm", prediction_type="actual", predicted_close=103.0, current_price=100.0,
+        horizon="1d", signal="BUY", signal_strength=0.6, confidence=60.0, mc_lower=97.0, mc_upper=109.0,
+    )
+    fresh = output.build_model_response(
+        asset="PLTR", model_key="lightgbm", status="ok", current_price=100.0, prediction=item, predictions=[item],
+        model_version="v", prediction_type="actual", risk=risk,
+    )
+    with SessionLocal() as db:
+        persist_model_response(db, fresh, trigger_source="manual")
+        rows = latest_prediction_run(db, "PLTR", model_key="lightgbm", prediction_type="actual", max_age_minutes=5)
+        saved = _cached_response_from_rows(rows)
+    assert saved["uncertainty"] == {"lower": 97.0, "median": 103.0, "upper": 109.0}
+    for tier in ("conservative", "standard", "aggressive"):
+        assert saved["risk"][tier] == risk[tier], tier
+
+
 def test_workspace_lists_models_that_need_training(client, auth, monkeypatch, model_dir):
     from app.services import inference_worker_service
 

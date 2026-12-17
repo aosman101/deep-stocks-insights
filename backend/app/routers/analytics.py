@@ -170,6 +170,11 @@ async def monte_carlo_detail(
                 "prob_above_current": round(float((final > current_price).mean() * 100), 2),
             },
             "paths": paths,
+            # The same bands as one point per day, ready for the chart.
+            "projection": [
+                {"p5": p5, "p25": p25, "median": p50, "p75": p75, "p95": p95}
+                for p5, p25, p50, p75, p95 in zip(*(paths[key] for key in ("p5", "p25", "p50", "p75", "p95")))
+            ],
             "generated_at": datetime.utcnow(),
         }
     except HTTPException:
