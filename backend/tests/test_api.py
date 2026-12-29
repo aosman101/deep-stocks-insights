@@ -143,3 +143,31 @@ def test_default_rate_limit_applies(client):
     assert codes[0] == 401
     assert codes[-1] == 429
     assert client.get("/health").status_code == 200   # health checks are never limited
+
+
+def test_deleting_a_session_removes_only_its_own_records(client, auth):
+    from app.database import SessionLocal
+    from app.models.agent import AgentDecisionLog, AgentPortfolioSnapshot, AgentTrade
+
+    def create(name):
+        response = client.post("/api/agent/sessions", json={"name": name, "assets": "BTC"}, headers=auth)
+        assert response.status_code in (200, 201), response.text
+        return response.json()["id"]
+
+    removed, kept = create("Removed"), create("Kept")
+    models = (AgentDecisionLog, AgentPortfolioSnapshot, AgentTrade)
+    with SessionLocal() as db:
+        for session_id in (removed, kept):
+            trade = AgentTrade(session_id=session_id, asset="BTC", side="long", entry_price=100.0, quantity=1.0)
+            db.add(trade)
+            db.flush()
+            db.add(AgentDecisionLog(session_id=session_id, trade_id=trade.id, asset="BTC", action="open"))
+            db.add(AgentPortfolioSnapshot(session_id=session_id, total_value=100.0, cash=100.0))
+        db.commit()
+
+    assert client.delete(f"/api/agent/sessions/{removed}", headers=auth).status_code == 204
+    assert client.get(f"/api/agent/sessions/{removed}", headers=auth).status_code == 404
+    with SessionLocal() as db:
+        for model in models:
+            assert db.query(model).filter(model.session_id == removed).count() == 0
+            assert db.query(model).filter(model.session_id == kept).count() == 1

@@ -2,7 +2,7 @@ import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Too
 import { crosshair, TooltipBox, TooltipRow } from '../charts/ChartParts'
 import { useChartMotion } from '../../hooks/useChartMotion'
 import { formatMoney } from '../../lib/agentFormat'
-import { axisProps, CHART, formatAxisPrice } from '../../lib/chart'
+import { axisProps, CHART } from '../../lib/chart'
 
 function EquityTooltip({ active, payload }) {
   if (!active || !payload?.length) return null
@@ -24,7 +24,7 @@ export default function EquityCurve({ points, start }) {
         </defs>
         <CartesianGrid stroke={CHART.grid} vertical={false} />
         <XAxis dataKey="timestampLabel" {...axisProps} minTickGap={40} />
-        <YAxis {...axisProps} width={60} domain={['auto', 'auto']} tickFormatter={formatAxisPrice} />
+        <YAxis {...axisProps} width={76} domain={['auto', 'auto']} tickFormatter={formatMoney} />
         <Tooltip content={<EquityTooltip />} cursor={crosshair} isAnimationActive={false} />
         {start != null && (
           <ReferenceLine y={start} stroke={CHART.quiet} strokeDasharray="4 4" ifOverflow="extendDomain" label={{ value: 'Start', position: 'insideTopLeft', fill: CHART.axis, fontSize: 10 }} />

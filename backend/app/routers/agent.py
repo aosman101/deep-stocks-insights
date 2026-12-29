@@ -121,16 +121,9 @@ def delete_session(
     db: Session = Depends(get_db),
 ):
     session = _get_user_session(session_id, user, db)
-    # Close all open trades first
-    open_trades = (
-        db.query(AgentTrade)
-        .filter(AgentTrade.session_id == session.id, AgentTrade.status == TradeStatus.OPEN.value)
-        .all()
-    )
-    for trade in open_trades:
-        trade.status = TradeStatus.CLOSED.value
-        trade.exit_reason = "session_deleted"
-        trade.closed_at = datetime.utcnow()
+    # Its records cannot exist without it. Decisions point at trades, so they go first.
+    for model in (AgentDecisionLog, AgentPortfolioSnapshot, AgentTrade):
+        db.query(model).filter(model.session_id == session.id).delete(synchronize_session=False)
     db.delete(session)
     db.commit()
 

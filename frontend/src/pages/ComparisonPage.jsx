@@ -143,7 +143,7 @@ function ForecastLog({ rows }) {
             {shown.length === 0 && <tr><td colSpan={6} className="py-6 text-center text-parchment-muted">None in the last 20 forecasts.</td></tr>}
             {shown.map((row) => (
               <tr key={row.order} className="animate-fade-in border-b border-surface-border/40 transition-colors hover:bg-surface-hover">
-                <td className="px-4 py-2 text-gray-400">{row.date}</td>
+                <td className="whitespace-nowrap px-4 py-2 text-gray-400">{row.date}</td>
                 <td className="px-4 py-2 text-right font-mono text-gray-400">${formatChartPrice(row.current_close)}</td>
                 <td className="px-4 py-2 text-right font-mono text-white">${formatChartPrice(row.predicted_close)}</td>
                 <td className="px-4 py-2 text-right font-mono text-gray-300">${formatChartPrice(row.actual_close)}</td>

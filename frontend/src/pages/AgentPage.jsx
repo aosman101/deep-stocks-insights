@@ -552,7 +552,7 @@ function SessionDetail({ sessionId, onBack, onSessionsChanged }) {
             <EquityCurve points={equity} start={session.initial_capital} />
           ) : (
             <div className="flex h-[260px] items-center justify-center rounded-2xl border border-dashed border-surface-border text-sm text-gray-500">
-              Run at least one cycle to start drawing the equity curve.
+              {equity.length === 1 ? 'First point saved. Run one more cycle to start the curve.' : 'Run two cycles to start drawing the equity curve.'}
             </div>
           )}
         </div>
