@@ -18,7 +18,7 @@ function PriceTicker({ asset, label, quote }) {
 
   return (
     <Link
-      to={`/graph-analysis?asset=${asset}`}
+      to={`/markets?asset=${asset}&view=chart`}
       title={`Open the ${asset} chart`}
       className="group flex items-center gap-2.5 border-r border-surface-border py-1 pr-5 last:border-r-0"
     >

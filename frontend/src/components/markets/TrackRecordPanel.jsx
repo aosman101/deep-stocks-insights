@@ -1,23 +1,22 @@
 /**
- * ComparisonPage — Model Benchmarking
+ * Track record: how the models did on past prices.
  * Shows walk-forward benchmark scores for N-HiTS, LightGBM, and their
  * combined ensemble, plus a baseline technical-strategy backtest.
  */
-import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import { analyticsApi } from '../services/api'
-import { errorText } from '../lib/errorText'
-import AssetSelector from '../components/ui/AssetSelector'
-import PageHeader from '../components/ui/PageHeader'
-import SegmentedControl from '../components/ui/SegmentedControl'
-import { SkeletonCard, SkeletonChart } from '../components/ui/Skeleton'
-import AnimatedNumber from '../components/motion/AnimatedNumber'
-import { Reveal, Stagger, StaggerItem } from '../components/motion/Reveal'
-import { ChartLegend, crosshair, TooltipBox, TooltipRow } from '../components/charts/ChartParts'
-import { useChartMotion } from '../hooks/useChartMotion'
-import { axisProps, CHART, dayFormatter, formatAxisPrice, formatChartPrice } from '../lib/chart'
-import DirectionCheckTable from '../components/predict/DirectionCheckTable'
-import { useAuth } from '../context/AuthContext'
+import { useLayoutEffect, useMemo, useState } from 'react'
+import { analyticsApi } from '../../services/api'
+import { errorText } from '../../lib/errorText'
+import PanelBar from './PanelBar'
+import { useParam } from '../../hooks/useParam'
+import SegmentedControl from '../ui/SegmentedControl'
+import { SkeletonCard, SkeletonChart } from '../ui/Skeleton'
+import AnimatedNumber from '../motion/AnimatedNumber'
+import { Reveal, Stagger, StaggerItem } from '../motion/Reveal'
+import { ChartLegend, crosshair, TooltipBox, TooltipRow } from '../charts/ChartParts'
+import { useChartMotion } from '../../hooks/useChartMotion'
+import { axisProps, CHART, dayFormatter, formatAxisPrice, formatChartPrice } from '../../lib/chart'
+import DirectionCheckTable from '../predict/DirectionCheckTable'
+import { useAuth } from '../../context/AuthContext'
 import {
   ComposedChart, Line, Bar, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer, ReferenceLine, Cell,
@@ -227,55 +226,40 @@ function MethodCard({ methodKey, method, active, onSelect, highlight }) {
   )
 }
 
-export default function ComparisonPage() {
+export default function TrackRecordPanel({ asset }) {
   const chartMotion = useChartMotion(800)
   const { user } = useAuth()
-  const [searchParams, setSearchParams] = useSearchParams()
-  const initialPeriod = PERIOD_OPTIONS.some(option => option.value === searchParams.get('period'))
-    ? searchParams.get('period')
-    : '1y'
-  const [asset, setAsset] = useState(searchParams.get('asset')?.toUpperCase() ?? 'BTC')
-  const [period, setPeriod] = useState(initialPeriod)
-  const [selectedMethod, setSelectedMethod] = useState(canonicalMethodKey(searchParams.get('method')))
+  const [period, setPeriod] = useParam('period', '1y', PERIOD_OPTIONS.map((option) => option.value))
+  const [method, setSelectedMethod] = useParam('method', '')
   const [accuracy, setAccuracy] = useState(null)
   const [backtest, setBacktest] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
-  const fetchData = async (symbol = asset, nextPeriod = period) => {
-    setLoading(true)
+  useLayoutEffect(() => {
+    let current = true
+    const scores = analyticsApi.getAccuracy(asset, period)
+    const test = analyticsApi.backtest(asset, period)
     setError('')
-    setAccuracy(null)
-    setBacktest(null)
-    try {
-      const [accRes, btRes] = await Promise.all([
-        analyticsApi.getAccuracy(symbol, nextPeriod),
-        analyticsApi.backtest(symbol, nextPeriod).catch(() => null),
-      ])
-      const accPayload = accRes.data
-      setAccuracy(accPayload)
-      setBacktest(btRes?.data)
-
-      const preferredMethod = accPayload?.methods?.[selectedMethod]?.status === 'ok'
-        ? selectedMethod
-        : canonicalMethodKey(accPayload?.best_method ?? accPayload?.selected_method)
-      setSelectedMethod(preferredMethod)
-    } catch (e) {
-      setError(errorText(e, 'Failed to load comparison data'))
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    fetchData(asset, period)
+    setAccuracy(scores.last?.data ?? null)
+    setBacktest(test.last?.data ?? null)
+    setLoading(!scores.last)
+    Promise.all([scores, test.catch(() => test.last)]).then(
+      ([accRes, btRes]) => {
+        if (!current) return
+        setAccuracy(accRes.data)
+        setBacktest(btRes?.data)
+      },
+      (e) => { if (current && !scores.last) setError(errorText(e, 'The track record could not be loaded')) },
+    ).finally(() => { if (current) setLoading(false) })
+    return () => { current = false }   // a late answer must not replace a newer choice
   }, [asset, period])
 
-  useEffect(() => {
-    setSearchParams({ asset, period, method: selectedMethod }, { replace: true })
-  }, [asset, period, selectedMethod, setSearchParams])
-
   const methods = accuracy?.methods ?? {}
+  const wanted = canonicalMethodKey(method)
+  const selectedMethod = methods[wanted]?.status === 'ok'
+    ? wanted
+    : canonicalMethodKey(accuracy?.best_method ?? accuracy?.selected_method)
   const activeMethod = methods[selectedMethod] ?? null
   const comparisonRows = activeMethod?.comparison ?? accuracy?.comparison ?? []
   const activeMeta = METHOD_META[selectedMethod] ?? METHOD_META.ensemble
@@ -288,14 +272,10 @@ export default function ComparisonPage() {
   const beatsGuessing = bestGuess != null && methods[accuracy.best_method]?.directional_accuracy > bestGuess
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <PageHeader
-        title="Model performance"
-        description="How often each model called the direction correctly, compared with using no model at all."
-      >
-          <AssetSelector value={asset} onChange={setAsset} />
+    <div className="space-y-6">
+      <PanelBar text="How often each model called the direction correctly, compared with using no model at all.">
           <SegmentedControl label="Period" options={PERIOD_OPTIONS} value={period} onChange={setPeriod} />
-      </PageHeader>
+      </PanelBar>
 
       {loading ? (
         <>

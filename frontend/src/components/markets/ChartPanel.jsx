@@ -1,21 +1,21 @@
-import { useState, useEffect, useMemo, useRef } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import { marketApi } from '../services/api'
-import { errorText } from '../lib/errorText'
-import AssetSelector from '../components/ui/AssetSelector'
-import SignalBadge from '../components/ui/SignalBadge'
-import LoadingSpinner from '../components/ui/LoadingSpinner'
-import PageHeader from '../components/ui/PageHeader'
-import SegmentedControl from '../components/ui/SegmentedControl'
-import { SkeletonChart } from '../components/ui/Skeleton'
-import AnimatedNumber from '../components/motion/AnimatedNumber'
-import Expandable from '../components/motion/Expandable'
-import { Reveal, Stagger, StaggerItem } from '../components/motion/Reveal'
-import { useChartZoom } from '../hooks/useChartZoom'
-import { formatChartPrice, formatCompact } from '../lib/chart'
-import PriceChart from '../components/charts/PriceChart'
-import IndicatorChart from '../components/charts/IndicatorChart'
-import CorrelationHeatmap from '../components/charts/CorrelationHeatmap'
+import { useState, useLayoutEffect, useMemo, useRef } from 'react'
+import { marketApi } from '../../services/api'
+import { errorText } from '../../lib/errorText'
+import SignalBadge from '../ui/SignalBadge'
+import LoadingSpinner from '../ui/LoadingSpinner'
+import PanelBar from './PanelBar'
+import { useParam } from '../../hooks/useParam'
+import { showLatest } from '../../lib/showLatest'
+import SegmentedControl from '../ui/SegmentedControl'
+import { SkeletonChart } from '../ui/Skeleton'
+import AnimatedNumber from '../motion/AnimatedNumber'
+import Expandable from '../motion/Expandable'
+import { Reveal, Stagger, StaggerItem } from '../motion/Reveal'
+import { useChartZoom } from '../../hooks/useChartZoom'
+import { formatChartPrice, formatCompact } from '../../lib/chart'
+import PriceChart from '../charts/PriceChart'
+import IndicatorChart from '../charts/IndicatorChart'
+import CorrelationHeatmap from '../charts/CorrelationHeatmap'
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Maximize2, RefreshCw, Settings2, ZoomIn, ZoomOut } from 'lucide-react'
 
 const PERIOD_OPTIONS = ['1mo','3mo','6mo','1y','2y','5y','25y']
@@ -80,10 +80,8 @@ function PriceLadder({ levels, price }) {
   )
 }
 
-export default function GraphAnalysisPage() {
-  const [params]  = useSearchParams()
-  const [asset,   setAsset]   = useState(params.get('asset') ?? 'BTC')
-  const [period,  setPeriod]  = useState(params.get('period') ?? '1y')
+export default function ChartPanel({ asset }) {
+  const [period,  setPeriod]  = useParam('period', '1y', PERIOD_OPTIONS)
   const [indicators, setIndicators] = useState(['RSI', 'MACD'])
   const [overlays,   setOverlays]   = useState(['sma'])
   const [data,    setData]    = useState([])
@@ -104,40 +102,47 @@ export default function GraphAnalysisPage() {
     setHistoryLoading(true)
     setIndicatorsLoading(true)
 
-    marketApi.getHistorical(asset, period)
-      .then((response) => {
+    showLatest(
+      marketApi.getHistorical(asset, period),
+      (response) => {
         if (requestIdRef.current !== requestId) return
         setData(response.data?.data ?? response.data ?? [])
-      })
-      .catch((error) => {
+        setHistoryLoading(false)
+      },
+      (error) => {
         if (requestIdRef.current !== requestId) return
         setData([])
         setHistoryError(errorText(error, 'Failed to load price history'))
-      })
-      .finally(() => {
+      },
+    ).finally(() => {
         if (requestIdRef.current === requestId) {
           setHistoryLoading(false)
         }
       })
 
-    marketApi.getIndicators(asset, period)
-      .then((response) => {
+    showLatest(
+      marketApi.getIndicators(asset, period),
+      (response) => {
         if (requestIdRef.current !== requestId) return
         setIndData(response.data ?? null)
-      })
-      .catch((error) => {
+        setIndicatorsLoading(false)
+      },
+      (error) => {
         if (requestIdRef.current !== requestId) return
         setIndData(null)
         setIndicatorsError(errorText(error, 'Failed to load technical indicators'))
-      })
-      .finally(() => {
+      },
+    ).finally(() => {
         if (requestIdRef.current === requestId) {
           setIndicatorsLoading(false)
         }
       })
   }
 
-  useEffect(() => { fetchData() }, [asset, period])
+  useLayoutEffect(() => {
+    fetchData()
+    return () => { requestIdRef.current += 1 }
+  }, [asset, period])
 
   const toggleIndicator = (id) => {
     setIndicators(prev =>
@@ -177,12 +182,8 @@ export default function GraphAnalysisPage() {
   ]
 
   return (
-    <div className="max-w-6xl mx-auto space-y-4">
-      <PageHeader
-        title="Charts and indicators"
-        description="Up to 25 years of price history. Drag across the chart to zoom in on any period."
-      >
-          <AssetSelector value={asset} onChange={setAsset} />
+    <div className="space-y-4">
+      <PanelBar text="Up to 25 years of price history. Drag across the chart to zoom in on any period.">
           <SegmentedControl label="Period" size="sm" options={PERIOD_OPTIONS} value={period} onChange={setPeriod} />
           <button type="button" onClick={fetchData} aria-label="Refresh" className="icon-btn border-surface-border">
             <RefreshCw className={`h-4 w-4 ${historyLoading ? 'animate-spin' : ''}`} />
@@ -198,7 +199,7 @@ export default function GraphAnalysisPage() {
             <span>Overlays</span>
             <ChevronDown className={`w-3 h-3 transition-transform ${showSettings ? 'rotate-180' : ''}`} />
           </button>
-      </PageHeader>
+      </PanelBar>
 
       {/* Overlay settings */}
       <Expandable open={showSettings} id="overlay-settings">
@@ -245,7 +246,7 @@ export default function GraphAnalysisPage() {
           <Reveal className="card">
             <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
               <div>
-                <h2 className="font-display text-2xl font-semibold text-parchment">{asset}</h2>
+                <h2 className="font-display text-xl font-semibold text-parchment">Price history</h2>
                 <p className="text-xs text-parchment-muted" aria-live="polite">
                   {dateRangeLabel} · {zoom.visible.length.toLocaleString('en-US')} sessions
                   {windowChange != null && (

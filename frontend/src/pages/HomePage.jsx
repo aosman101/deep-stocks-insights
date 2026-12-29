@@ -1,9 +1,11 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useLayoutEffect, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { macroApi } from '../services/api'
 import { useQuotes } from '../hooks/useQuotes'
 import { SPRING } from '../lib/motion'
+import { preload } from '../lib/pages'
+import { showLatest } from '../lib/showLatest'
 import { NAV_ITEMS } from '../lib/siteMap'
 import { followPointer } from '../lib/spotlight'
 import { formatChartPrice } from '../lib/chart'
@@ -17,10 +19,10 @@ import Ticker from '../components/ui/Ticker'
 import { useAuth } from '../context/AuthContext'
 import DawnScene from '../components/layout/DawnScene'
 import FearGreedGauge from '../components/ui/FearGreedGauge'
-import MacroCard from '../components/ui/MacroCard'
+import EconomyCard from '../components/ui/EconomyCard'
 import SignalBadge from '../components/ui/SignalBadge'
 import NewsFeed from '../components/ui/NewsFeed'
-import { TrendingUp, TrendingDown, Zap, Globe, ArrowUpRight, Bot, LineChart } from 'lucide-react'
+import { TrendingUp, TrendingDown, Zap, ArrowUpRight, Bot, LineChart } from 'lucide-react'
 
 const TOP_ASSETS = ['BTC', 'ETH', 'GOLD', 'TSLA', 'AAPL', 'MSFT', 'NVDA', 'AMZN']
 
@@ -30,10 +32,6 @@ const FACTS = [
   ['Price updates', 'Every 30s', 'for Bitcoin and gold'],
   ['Crypto coverage', '24/7', 'including weekends'],
 ]
-const MACRO_LABELS = {
-  fed_funds_rate: 'US interest rate', cpi: 'Consumer prices (CPI)', cpi_yoy: 'Inflation, yearly',
-  treasury_10y: '10-year Treasury', usd_index: 'US dollar index', gdp: 'US GDP, $bn',
-}
 
 function greeting(hour = new Date().getHours()) {
   if (hour < 5) return 'Good evening'
@@ -41,13 +39,11 @@ function greeting(hour = new Date().getHours()) {
 }
 
 const TILE_TEXT = {
-  '/predict': 'See how far a price could move over 1, 3 and 7 days, and size your risk around it.',
-  '/graph-analysis': 'Explore up to 25 years of prices with indicators, overlays and correlations.',
-  '/comparison': 'Check how often each model was right, compared with using no model at all.',
+  '/markets': 'See how far a price could move, explore 25 years of charts and check how often the models were right.',
   '/ai-insights': 'Scan crypto, stocks and commodities for ranked signals and sector strength.',
   '/agent': 'Run paper-trading agents and review the reasoning behind every decision.',
-  '/world': 'Follow global tension, world headlines and the markets to watch.',
-  '/income': 'Compare Shopify, dropshipping, YouTube and more, with working calculators.',
+  '/world': 'The few world stories that matter most for markets, and global tension today.',
+  '/income': 'Launch plans for Shopify and YouTube, ten more ideas and working calculators.',
   '/learn': 'Learn the ideas and indicators that matter, then test yourself.',
 }
 
@@ -80,7 +76,7 @@ function QuoteRow({ symbol, quote, loading, index, biggest }) {
   return (
     <button
       type="button"
-      onClick={() => navigate('/graph-analysis?asset=' + symbol)}
+      onClick={() => navigate(`/markets?asset=${symbol}&view=chart`)}
       aria-label={`${symbol}: open chart`}
       className={`group relative ${GRID} w-full border-b border-surface-border py-3.5 text-left transition-colors hover:bg-surface-hover/50`}
     >
@@ -118,6 +114,7 @@ function DeskTile({ label, desc, icon: Icon, to, tint }) {
     <Link
       to={to}
       onPointerMove={followPointer}
+      onPointerEnter={() => preload(to)}
       className="group spotlight block h-full w-full overflow-hidden rounded-xl border border-surface-border bg-surface-card/40 p-6 text-left transition-all duration-300 hover:-translate-y-1 hover:border-surface-ring hover:shadow-card-hover"
       style={{ background: `linear-gradient(150deg, color-mix(in srgb, ${tint} 16%, #141a2e), #141a2e 65%)` }}
     >
@@ -143,21 +140,11 @@ export default function HomePage() {
   const [macroLoading,  setMacroLoading]  = useState(true)
   const [fngLoading,    setFngLoading]    = useState(true)
 
-  useEffect(() => {
+  useLayoutEffect(() => {   // before the page is drawn, so saved figures show without a flicker
     let active = true
-
-    setMacroLoading(true)
-    macroApi.getSummary()
-      .then((response) => { if (active) setMacro(response?.data ?? null) })
-      .catch(() => { if (active) setMacro(null) })
-      .finally(() => { if (active) setMacroLoading(false) })
-
-    setFngLoading(true)
-    macroApi.getFearGreed()
-      .then((response) => { if (active) setFng(response?.data ?? null) })
-      .catch(() => { if (active) setFng(null) })
-      .finally(() => { if (active) setFngLoading(false) })
-
+    const ifActive = (apply) => (res) => { if (active) apply(res?.data ?? null) }
+    showLatest(macroApi.getSummary(), ifActive((data) => { setMacro(data); setMacroLoading(false) }), ifActive(() => setMacroLoading(false)))
+    showLatest(macroApi.getFearGreed(), ifActive((data) => { setFng(data); setFngLoading(false) }), ifActive(() => setFngLoading(false)))
     return () => { active = false }
   }, [])
 
@@ -172,14 +159,7 @@ export default function HomePage() {
   }, [quotes, sort])
   const biggest = Math.max(...TOP_ASSETS.map((symbol) => Math.abs(quotes[symbol]?.change_24h_pct ?? 0)), 0.01)
 
-  const macroIndicators = macro ? Object.fromEntries(
-    Object.entries(macro)
-      .filter(([, v]) => v && typeof v === 'object' && 'value' in v)
-      .map(([k, v]) => [k, v.value])
-  ) : {}
   const macroInsights = macro?.insights ?? []
-  // Without a FRED key the backend can only send fixed example values.
-  const macroIsLive = (macro?.live_series ?? []).length > 0
 
   const today = new Date().toLocaleDateString('en-GB', {
     weekday: 'long', day: '2-digit', month: 'long', year: 'numeric',
@@ -209,7 +189,7 @@ export default function HomePage() {
             <button onClick={() => navigate('/agent')} className="btn-ghost !bg-surface/80 backdrop-blur">
               <Bot className="w-3.5 h-3.5" /> Agent desk
             </button>
-            <button onClick={() => navigate('/graph-analysis')} className="btn-ghost !bg-surface/80 backdrop-blur">
+            <button onClick={() => navigate('/markets?view=chart')} className="btn-ghost !bg-surface/80 backdrop-blur">
               <LineChart className="w-3.5 h-3.5" /> Charts
             </button>
             <button onClick={() => navigate('/ai-insights')} className="btn-primary">
@@ -287,36 +267,7 @@ export default function HomePage() {
               </div>
             )}
 
-            {/* Macro headline */}
-            <div className="card">
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <h4 className="font-display font-semibold text-base text-parchment ">
-                    Economic snapshot
-                  </h4>
-                  {!macroLoading && macro && !macroIsLive && (
-                    <p className="mt-1 text-[11px] text-ember-500">Sample figures, not live data</p>
-                  )}
-                </div>
-                <Globe className="w-3.5 h-3.5 text-ember-500" />
-              </div>
-              {macroLoading ? (
-                <div className="grid grid-cols-2 gap-2">{[0, 1, 2, 3, 4, 5].map((cell) => <Skeleton key={cell} className="h-12" />)}</div>
-              ) : (
-                <div className="grid grid-cols-2 gap-px bg-surface-border">
-                  {Object.entries(macroIndicators).slice(0, 6).map(([key, val]) => (
-                    <div key={key} className="bg-surface-card px-3 py-2.5 transition-colors hover:bg-surface-hover">
-                      <p className="text-xs text-parchment-faint">
-                        {MACRO_LABELS[key] ?? key[0].toUpperCase() + key.slice(1).replace(/_/g, ' ')}
-                      </p>
-                      <p className="font-mono text-[15px] tabular-nums text-parchment mt-0.5">
-                        {typeof val === 'number' ? <AnimatedNumber value={val} from={0} format={(number) => number.toFixed(2)} /> : val ?? '—'}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            <EconomyCard macro={macro} loading={macroLoading} />
           </div>
         </div>
       </section>
@@ -329,45 +280,12 @@ export default function HomePage() {
           </div>
         </div>
 
-        <Stagger className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <Stagger className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {NAV_ITEMS.filter((item) => TILE_TEXT[item.to]).map((item) => (
             <StaggerItem key={item.to}><DeskTile {...item} desc={TILE_TEXT[item.to]} /></StaggerItem>
           ))}
         </Stagger>
       </section>
-
-      {/* ── Macro indicator cards ── */}
-      {!macroLoading && macroIndicators && Object.keys(macroIndicators).length > 0 && (
-        <section className="py-8 border-b border-surface-border">
-          <div className="flex items-baseline justify-between mb-5">
-            <div>
-              <h2 className="section-title mb-0">Economic indicators</h2>
-            </div>
-            <div className="hidden md:flex items-center gap-2 text-xs text-parchment-faint">
-              <Globe className="w-3 h-3" />
-              {macroIsLive ? 'Source: FRED' : 'Sample figures. Add a FRED key for live data'}
-            </div>
-          </div>
-          <Stagger className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-            {[
-              { id: 'fed_rate',     key: 'fed_funds_rate' },
-              { id: 'cpi_yoy',      key: 'cpi_yoy' },
-              { id: 'treasury_10y', key: 'treasury_10y' },
-              { id: 'dxy',          key: 'usd_index' },
-              { id: 'unemployment', key: 'unemployment' },
-              { id: 'vix',          key: 'vix' },
-            ].map(({ id, key }) => {
-              const raw = macroIndicators[key] ?? macroIndicators[id]
-              const val = typeof raw === 'object' && raw !== null ? raw.value : raw
-              return (
-                <StaggerItem key={id}>
-                  <MacroCard seriesId={id} value={val != null ? Number(val) : null} />
-                </StaggerItem>
-              )
-            })}
-          </Stagger>
-        </section>
-      )}
 
       {/* ── AI macro insights ── */}
       {!macroLoading && macroInsights.length > 0 && (

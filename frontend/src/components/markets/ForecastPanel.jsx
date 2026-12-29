@@ -1,23 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import { adminApi, analyticsApi, directionApi, marketApi, predictionsApi, scannerApi, volatilityApi } from '../services/api'
-import { errorText } from '../lib/errorText'
-import { useAuth } from '../context/AuthContext'
-import AssetSelector from '../components/ui/AssetSelector'
-import SignalBadge from '../components/ui/SignalBadge'
-import StatCard from '../components/ui/StatCard'
-import LoadingSpinner from '../components/ui/LoadingSpinner'
-import PageHeader from '../components/ui/PageHeader'
-import AnimatedNumber from '../components/motion/AnimatedNumber'
-import Expandable from '../components/motion/Expandable'
-import Meter from '../components/motion/Meter'
-import PriceFlash from '../components/motion/PriceFlash'
-import { Reveal, Stagger, StaggerItem } from '../components/motion/Reveal'
-import MonteCarloCone from '../components/charts/MonteCarloCone'
-import MoveForecast, { formatPrice } from '../components/predict/MoveForecast'
-import RiskPlanner from '../components/predict/RiskPlanner'
-import DirectionChecks from '../components/predict/DirectionChecks'
-import { DEFAULT_PREDICT_ASSET, getDefaultModelKeys } from '../lib/predictConfig'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { adminApi, analyticsApi, directionApi, marketApi, predictionsApi, scannerApi, volatilityApi } from '../../services/api'
+import { errorText } from '../../lib/errorText'
+import { useAuth } from '../../context/AuthContext'
+import SignalBadge from '../ui/SignalBadge'
+import StatCard from '../ui/StatCard'
+import LoadingSpinner from '../ui/LoadingSpinner'
+import PanelBar from './PanelBar'
+import AnimatedNumber from '../motion/AnimatedNumber'
+import Expandable from '../motion/Expandable'
+import Meter from '../motion/Meter'
+import { Reveal, Stagger, StaggerItem } from '../motion/Reveal'
+import MonteCarloCone from '../charts/MonteCarloCone'
+import MoveForecast, { formatPrice } from '../predict/MoveForecast'
+import RiskPlanner from '../predict/RiskPlanner'
+import DirectionChecks from '../predict/DirectionChecks'
+import { getDefaultModelKeys } from '../../lib/predictConfig'
+import { showLatest } from '../../lib/showLatest'
+import { useParam } from '../../hooks/useParam'
 import { Activity, BarChart2, BrainCircuit, Cpu, Gauge, Info, Layers3, RefreshCw, Shield, Sparkles, TrendingUp } from 'lucide-react'
 
 const MODEL_META = {
@@ -252,13 +251,10 @@ function EmptyModelState({ icon: Icon, title, body, action }) {
   )
 }
 
-export default function PredictPage() {
+export default function ForecastPanel({ asset, quote }) {
   const { user } = useAuth()
-  const [searchParams, setSearchParams] = useSearchParams()
-  const [asset, setAsset] = useState(searchParams.get('asset')?.toUpperCase() ?? DEFAULT_PREDICT_ASSET)
-  const [activeModel, setActiveModel] = useState(searchParams.get('model') ?? 'lightgbm')
+  const [wantedModel, setActiveModel] = useParam('model', 'lightgbm')
   const [workspace, setWorkspace] = useState(null)
-  const [quote, setQuote] = useState(null)
   const [pageError, setPageError] = useState('')
   const [loading, setLoading] = useState(false)
   const [trainingModel, setTrainingModel] = useState('')
@@ -284,17 +280,10 @@ export default function PredictPage() {
     [workspace],
   )
 
-  useEffect(() => {
-    if (!workspace) return   // wait: the linked model may not be in the defaults
-    const supportedKeys = availableModels.map((item) => item.model_key)
-    if (!supportedKeys.includes(activeModel)) {
-      setActiveModel(supportedKeys[0] ?? 'lightgbm')
-    }
-  }, [activeModel, availableModels, workspace])
-
-  useEffect(() => {
-    setSearchParams({ asset, model: activeModel }, { replace: true })
-  }, [activeModel, asset, setSearchParams])
+  // Until the answer arrives, trust the link: its model may not be in the defaults.
+  const activeModel = !workspace || availableModels.some((item) => item.model_key === wantedModel)
+    ? wantedModel
+    : availableModels[0]?.model_key ?? 'lightgbm'
 
   const fetchPredictions = async (symbol = asset, { force = false } = {}) => {
     // Only the newest request may update the page: answers for an asset the user has
@@ -305,26 +294,25 @@ export default function PredictPage() {
     setLoading(true)
     setPageError('')
 
-    // The quote, history and simulation are quick, so they show without waiting for the models.
-    marketApi.getLiveQuote(symbol)
-      .then(ifCurrent((res) => setQuote(res.data)), ifCurrent(() => setQuote(null)))
-    analyticsApi.getMonteCarlo(symbol, 200, 7)
-      .then(ifCurrent((res) => setMcData(res.data)), ifCurrent(() => setMcData(null)))
-    marketApi.getHistorical(symbol, '3mo')
-      .then(ifCurrent((res) => setHistData(res.data?.data ?? [])), ifCurrent(() => setHistData([])))
+    // The history and simulation are quick, so they show without waiting for the models.
+    showLatest(analyticsApi.getMonteCarlo(symbol, 200, 7), ifCurrent((res) => setMcData(res.data)), ifCurrent(() => setMcData(null)))
+    showLatest(marketApi.getHistorical(symbol, '3mo'), ifCurrent((res) => setHistData(res.data?.data ?? [])), ifCurrent(() => setHistData([])))
 
-    volatilityApi.getForecast(symbol).then(
+    showLatest(
+      volatilityApi.getForecast(symbol),
       ifCurrent((res) => setMove({ data: res.data, error: '' })),
       ifCurrent((error) => setMove({ data: null, error: getErrorMessage(error, '') })),
     )
 
-    directionApi.get(symbol).then(
+    showLatest(
+      directionApi.get(symbol),
       ifCurrent((res) => setDirection({ data: res.data, error: '' })),
       ifCurrent((error) => setDirection({ data: null, error: getErrorMessage(error, 'The direction checks are unavailable right now.') })),
     )
 
-    await predictionsApi.getWorkspace(symbol, force).then(
-      ifCurrent((res) => setWorkspace(res.data)),
+    await showLatest(
+      predictionsApi.getWorkspace(symbol, force),
+      ifCurrent((res) => { setWorkspace(res.data); setLoading(false) }),
       ifCurrent((error) => {
         setWorkspace(null)
         setPageError(getErrorMessage(error, 'No predictions are available for this asset right now.'))
@@ -333,9 +321,8 @@ export default function PredictPage() {
     ifCurrent(setLoading)(false)
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     setWorkspace(null)
-    setQuote(null)
     setMcData(null)
     setHistData([])
     setMove({ data: null, error: '' })
@@ -377,12 +364,8 @@ export default function PredictPage() {
   const showGuess = Boolean(direction.data?.next_day?.check?.passed) || showUnproven
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <PageHeader
-        title="Price range forecasts"
-        description="How far a price is likely to move over the next 1, 3 and 7 days, and how to size your risk around it."
-      >
-          <AssetSelector value={asset} onChange={setAsset} />
+    <div className="space-y-6">
+      <PanelBar text="How far the price is likely to move over the next 1, 3 and 7 days, and how to size your risk around it.">
           <button onClick={() => { setNotice(''); fetchPredictions(asset, { force: true }) }} className="btn-ghost" disabled={loading}>
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             Refresh
@@ -397,19 +380,7 @@ export default function PredictPage() {
               {trainingModel === activeModel ? 'Retraining…' : `Retrain ${activeModelMeta.label}`}
             </button>
           )}
-      </PageHeader>
-
-      <div key={asset} className="flex animate-rise flex-wrap items-baseline gap-x-5 gap-y-1">
-        <h2 className="headline text-5xl leading-none">{asset}</h2>
-        <PriceFlash value={currentPrice} className="font-mono text-2xl text-parchment">
-          <AnimatedNumber value={currentPrice} format={(value) => formatPrice(value, currentPrice)} />
-        </PriceFlash>
-        {quote?.change_24h_pct != null && (
-          <p className={`flex items-center gap-1.5 font-mono text-sm ${quote.change_24h_pct >= 0 ? 'text-bull' : 'text-bear'}`}>
-            {quote.change_24h_pct >= 0 ? '▲' : '▼'} {formatPercent(quote.change_24h_pct)} today
-          </p>
-        )}
-      </div>
+      </PanelBar>
 
       <MoveForecast data={move.data} error={move.error} loading={loading || !move.error} />
 

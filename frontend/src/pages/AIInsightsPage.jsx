@@ -89,7 +89,7 @@ function MoverCard({ r, rank, type }) {
 
   return (
     <button
-      onClick={() => navigate(`/predict?asset=${r.symbol}`)}
+      onClick={() => navigate(`/markets?asset=${r.symbol}`)}
       type="button"
       className={`h-full w-full rounded-xl border p-4 text-left transition-all duration-300 hover:-translate-y-1 hover:border-ember-500/50 ${bg}`}
     >
@@ -265,13 +265,13 @@ function AssetRow({ r, expanded, onToggle }) {
           {/* Action buttons */}
           <div className="flex items-center gap-2 pt-1">
             <button
-              onClick={() => navigate(`/predict?asset=${r.symbol}`)}
+              onClick={() => navigate(`/markets?asset=${r.symbol}`)}
               className="btn-primary text-xs py-1.5"
             >
               <Target className="w-3.5 h-3.5" /> Predict
             </button>
             <button
-              onClick={() => navigate(`/graph-analysis?asset=${r.symbol}`)}
+              onClick={() => navigate(`/markets?asset=${r.symbol}&view=chart`)}
               className="btn-ghost text-xs py-1.5"
             >
               <BarChart2 className="w-3.5 h-3.5" /> Chart
@@ -489,7 +489,7 @@ export default function AIInsightsPage() {
             <Stagger gap={0.012} className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2" onMouseLeave={() => setPointed(null)}>
               {allResults.map(r => (
                 <StaggerItem key={r.symbol}>
-                  <HeatmapCell r={r} dimmed={!matches(r)} onPoint={setPointed} onClick={() => navigate(`/predict?asset=${r.symbol}`)} />
+                  <HeatmapCell r={r} dimmed={!matches(r)} onPoint={setPointed} onClick={() => navigate(`/markets?asset=${r.symbol}`)} />
                 </StaggerItem>
               ))}
             </Stagger>

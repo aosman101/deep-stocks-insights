@@ -11,7 +11,7 @@ function Strip({ items, copy }) {
         return (
           <li key={quote.asset}>
             <Link
-              to={`/graph-analysis?asset=${quote.asset}`} tabIndex={copy ? -1 : undefined}
+              to={`/markets?asset=${quote.asset}&view=chart`} tabIndex={copy ? -1 : undefined}
               className="group flex items-center gap-3 px-6 py-3 font-mono text-xs"
             >
               <span className="text-parchment-muted transition-colors group-hover:text-ember-400">{quote.asset}</span>

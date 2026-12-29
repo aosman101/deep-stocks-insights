@@ -1,36 +1,22 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { macroApi } from '../services/api'
-import AnimatedNumber from '../components/motion/AnimatedNumber'
+import { useState } from 'react'
 import Expandable from '../components/motion/Expandable'
-import PriceFlash from '../components/motion/PriceFlash'
-import { Reveal, Stagger, StaggerItem } from '../components/motion/Reveal'
+import { Reveal } from '../components/motion/Reveal'
 import PageHeader from '../components/ui/PageHeader'
 import Quiz from '../components/ui/Quiz'
-import { Skeleton } from '../components/ui/Skeleton'
-import { useQuotes } from '../hooks/useQuotes'
-import { formatChartPrice } from '../lib/chart'
 import { QUIZ } from '../lib/quiz'
 import {
   Activity,
-  ArrowDownRight,
-  ArrowUpRight,
   BarChart2,
   BookOpen,
   Brain,
   ChevronDown,
-  DollarSign,
-  Gauge,
   GraduationCap,
   Globe,
   Layers,
   LineChart as LineIcon,
   ShieldAlert,
   Target,
-  TrendingUp,
 } from 'lucide-react'
-
-const SNAPSHOT = ['BTC', 'GOLD', 'AAPL', 'TSLA', 'SPY', 'ETH']
 
 const TRADING_CONCEPTS = [
   {
@@ -287,194 +273,19 @@ function ConceptSection({ concept, isOpen, onToggle }) {
   )
 }
 
-function MarketCard({ asset, label, price, change, icon: Icon, color }) {
-  const isUp = change >= 0
-
-  return (
-    <StaggerItem>
-    <Link to={`/graph-analysis?asset=${asset}`} className="card-hover flex items-center gap-3">
-      <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${color}`}>
-        <Icon className="w-5 h-5" />
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-xs text-gray-400">{label}</p>
-        <p className="text-base font-bold text-white font-mono">
-          <PriceFlash value={price}><AnimatedNumber value={price} format={(value) => `$${formatChartPrice(value)}`} /></PriceFlash>
-        </p>
-      </div>
-      {change != null && (
-        <div className={`flex items-center gap-1 text-sm font-medium ${isUp ? 'text-green-400' : 'text-red-400'}`}>
-          {isUp ? <ArrowUpRight className="w-4 h-4" /> : <ArrowDownRight className="w-4 h-4" />}
-          {isUp ? '+' : ''}{change.toFixed(2)}%
-        </div>
-      )}
-    </Link>
-    </StaggerItem>
-  )
-}
-
-function MacroStat({ label, value, unit }) {
-  return (
-    <div className="panel-hover px-4 py-3 text-center">
-      <p className="text-xs text-gray-500 mb-1">{label}</p>
-      <p className="text-lg font-bold text-white font-mono">
-        {typeof value === 'string' ? value : <AnimatedNumber value={value} from={0} format={(number) => number.toFixed(2)} />}
-        {unit && <span className="text-xs text-gray-400 ml-1">{unit}</span>}
-      </p>
-    </div>
-  )
-}
-
 export default function LearnPage() {
   const [openSection, setOpenSection] = useState('market-framework')
-  const { quotes, loading: quotesLoading } = useQuotes(SNAPSHOT)
-  const [macro, setMacro] = useState(null)
-  const [fng, setFng] = useState(null)
-
-  useEffect(() => {
-    let active = true
-    macroApi.getSummary().then((res) => { if (active) setMacro(res.data ?? null) }, () => {})
-    macroApi.getFearGreed(1).then((res) => { if (active) setFng(res.data?.current ?? res.data) }, () => {})
-    return () => { active = false }
-  }, [])
 
   const toggleSection = (id) => {
     setOpenSection((prev) => (prev === id ? null : id))
   }
 
-  const macroVal = (key) => {
-    if (!macro) return null
-    const entry = macro[key]
-    if (entry && typeof entry === 'object' && 'value' in entry) return entry.value
-    if (typeof entry === 'number') return entry
-    return null
-  }
-
-  const fngValue = fng?.value ?? fng?.data?.[0]?.value ?? null
-  const fngClass = fng?.classification ?? fng?.value_classification ?? fng?.data?.[0]?.value_classification ?? null
-
   return (
     <div className="max-w-5xl mx-auto space-y-8">
       <PageHeader
         title="Learn the markets"
-        description="The core ideas, the indicators worth knowing and a short quiz, alongside today’s prices."
+        description="The core ideas, the indicators worth knowing and a short quiz to test yourself."
       />
-
-      <section>
-        <h2 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
-          <Globe className="w-4 h-4 text-accent-blue" />
-          Prices today
-        </h2>
-
-        {quotesLoading ? (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{SNAPSHOT.map((asset) => <Skeleton key={asset} className="h-20" />)}</div>
-        ) : (
-          <div className="space-y-4">
-            <Stagger className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              <MarketCard
-                asset="BTC"
-                label="Bitcoin (BTC)"
-                price={quotes.BTC?.price}
-                change={quotes.BTC?.change_24h_pct}
-                icon={TrendingUp}
-                color="bg-orange-500/10 text-orange-400"
-              />
-              <MarketCard
-                asset="ETH"
-                label="Ethereum (ETH)"
-                price={quotes.ETH?.price}
-                change={quotes.ETH?.change_24h_pct}
-                icon={TrendingUp}
-                color="bg-surface-hover text-parchment-dim"
-              />
-              <MarketCard
-                asset="GOLD"
-                label="Gold (XAU/USD)"
-                price={quotes.GOLD?.price}
-                change={quotes.GOLD?.change_24h_pct}
-                icon={DollarSign}
-                color="bg-yellow-500/10 text-yellow-400"
-              />
-              <MarketCard
-                asset="AAPL"
-                label="Apple (AAPL)"
-                price={quotes.AAPL?.price}
-                change={quotes.AAPL?.change_24h_pct}
-                icon={BarChart2}
-                color="bg-gray-500/10 text-gray-400"
-              />
-              <MarketCard
-                asset="TSLA"
-                label="Tesla (TSLA)"
-                price={quotes.TSLA?.price}
-                change={quotes.TSLA?.change_24h_pct}
-                icon={Activity}
-                color="bg-red-500/10 text-red-400"
-              />
-              <MarketCard
-                asset="SPY"
-                label="S&P 500 (SPY)"
-                price={quotes.SPY?.price}
-                change={quotes.SPY?.change_24h_pct}
-                icon={TrendingUp}
-                color="bg-green-500/10 text-green-400"
-              />
-            </Stagger>
-
-            <div className="card">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-xs font-semibold text-gray-400 ">Economic indicators</h3>
-                <span className="text-xs text-gray-500">Rates, inflation and risk</span>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                <MacroStat label="US interest rate" value={macroVal('fed_funds_rate')} unit="%" />
-                <MacroStat label="CPI (YoY)" value={macroVal('cpi_yoy')} unit="%" />
-                <MacroStat label="10Y Treasury" value={macroVal('treasury_10y')} unit="%" />
-                <MacroStat label="Unemployment" value={macroVal('unemployment')} unit="%" />
-                <MacroStat label="DXY" value={macroVal('usd_index') ?? macroVal('dxy')} unit="" />
-                <MacroStat label="VIX" value={macroVal('vix')} unit="" />
-              </div>
-            </div>
-
-            {fngValue != null && (
-              <div className={`flex items-center gap-4 px-5 py-4 rounded-xl border ${
-                fngValue >= 60
-                  ? 'bg-green-500/10 border-green-500/20'
-                  : fngValue <= 40
-                    ? 'bg-red-500/10 border-red-500/20'
-                    : 'bg-yellow-500/10 border-yellow-500/20'
-              }`}>
-                <Gauge className={`w-6 h-6 ${
-                  fngValue >= 60
-                    ? 'text-green-400'
-                    : fngValue <= 40
-                      ? 'text-red-400'
-                      : 'text-yellow-400'
-                }`} />
-                <div>
-                  <p className="text-xs text-gray-400">Crypto Fear & Greed</p>
-                  <p className="text-lg font-bold text-white">
-                    {fngValue}
-                    <span className="text-sm font-normal text-gray-400 ml-2">
-                      {fngClass ?? (
-                        fngValue >= 75
-                          ? 'Extreme Greed'
-                          : fngValue >= 60
-                            ? 'Greed'
-                            : fngValue >= 40
-                              ? 'Neutral'
-                              : fngValue >= 25
-                                ? 'Fear'
-                                : 'Extreme Fear'
-                      )}
-                    </span>
-                  </p>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-      </section>
 
       <Reveal className="card">
         <h2 className="text-sm font-semibold text-white mb-1 flex items-center gap-2">
@@ -500,7 +311,7 @@ export default function LearnPage() {
           What the backdrop usually means
         </h2>
         <p className="text-xs text-gray-400 mb-4">
-          How to interpret the prices and indicators above.
+          How to interpret the prices and economic figures on the Home page.
         </p>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           {MARKET_INTERPRETATION.map((item) => (

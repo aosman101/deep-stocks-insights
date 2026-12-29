@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { LogOut, User, X } from 'lucide-react'
 import { ADMIN_ITEM, NAV_ITEMS } from '../../lib/siteMap'
 import { SPRING } from '../../lib/motion'
+import { preload } from '../../lib/pages'
 import Logo from '../ui/Logo'
 
 function NavItem({ to, label, icon: Icon, tint, onClick }) {
@@ -12,6 +13,8 @@ function NavItem({ to, label, icon: Icon, tint, onClick }) {
       to={to}
       end={to === '/'}
       onClick={onClick}
+      onPointerEnter={() => preload(to)}
+      onFocus={() => preload(to)}
       className={({ isActive }) =>
         `group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors duration-200 ${
           isActive ? 'text-parchment' : 'text-parchment-dim hover:text-parchment'

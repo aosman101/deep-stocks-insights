@@ -33,9 +33,9 @@ export function searchSite(query, pages, assets) {
     .slice(0, MAX_ASSETS)
   const assetItems = matches.flatMap(({ asset, score }, index) => {
     const name = asset.name && asset.name !== asset.symbol ? asset.name : asset.type ?? ''
-    const items = [{ id: `predict-${asset.symbol}`, group: 'Assets', label: asset.symbol, hint: `${name} · forecast`, icon: TrendingUp, to: `/predict?asset=${asset.symbol}` }]
+    const items = [{ id: `predict-${asset.symbol}`, group: 'Assets', label: asset.symbol, hint: `${name} · forecast`, icon: TrendingUp, to: `/markets?asset=${asset.symbol}` }]
     if (index === 0 || score === 0) {
-      items.push({ id: `chart-${asset.symbol}`, group: 'Assets', label: asset.symbol, hint: `${name} · chart`, icon: LineChart, to: `/graph-analysis?asset=${asset.symbol}` })
+      items.push({ id: `chart-${asset.symbol}`, group: 'Assets', label: asset.symbol, hint: `${name} · chart`, icon: LineChart, to: `/markets?asset=${asset.symbol}&view=chart` })
     }
     return items
   })
