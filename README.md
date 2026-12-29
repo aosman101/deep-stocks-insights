@@ -18,6 +18,8 @@
   <img src="https://img.shields.io/badge/direction_calls-must_pass_a_test-orange?style=flat-square" alt="Direction calls must pass a test" />
 </p>
 
+<img src="docs/images/login.png" alt="The Deep Stock Insights sign-in page: a sunrise behind mountains shaped like price lines, with the sign-in form in front" width="900" />
+
 [The idea](#-the-idea) •
 [Sections](#-whats-inside) •
 [Models](#-the-models) •
@@ -49,42 +51,42 @@ Most market sites guess which way prices will go and never say how often they're
 <tr>
 <td width="50%" valign="top">
 
-### 🎯 Predict
+### 🎯 Markets: Forecast
 Expected move over 1, 3 and 7 days, likely price ranges and warnings when a big move is more likely than usual. Includes a **risk planner** that sets stops from the forecast and sizes a position to the risk you choose.
 
 </td>
 <td width="50%" valign="top">
 
-### ⚖️ Comparison
-How each model scored on unseen prices, and this week's direction test result for every asset, side by side.
+### ⚖️ Markets: Chart and Track record
+Up to 25 years of prices with indicators and correlations, how each model scored on unseen prices, and the direction test results. Pick an asset once and switch between the three tabs.
 
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
 
-### 🌍 World & Geopolitics
-A world tension index with ten years of context, headlines grouped by topic, and the markets people watch when tension rises.
+### 🌍 World news
+The few stories most likely to matter for markets, with the reason and the markets to watch, plus a world tension index with ten years of context.
 
 </td>
 <td width="50%" valign="top">
 
-### 💼 Online Income
-Twelve ways to earn online, including Shopify, dropshipping, YouTube and freelancing. Each has its costs, risks and sources, plus profit and YouTube calculators and a list of scam signs.
+### 💼 Earn online
+Twelve guides, led by Shopify and YouTube, with strategies, step-by-step launch plans, numbers to watch and sourced rules. Includes profit and YouTube calculators and a list of scam signs.
 
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
 
-### 🤖 AI Insights & Agent Desk
+### 🤖 AI insights & Agent desk
 A scanner that ranks around 50 assets, and a paper-trading agent with decision logs and equity curves.
 
 </td>
 <td width="50%" valign="top">
 
-### 📊 Graph Analysis & 🎓 Learn
-Charts, indicators and correlations, with plain explanations of the indicators and models used.
+### 🎓 Learn
+Plain explanations of the indicators and models used, and a short quiz.
 
 </td>
 </tr>
@@ -163,7 +165,7 @@ Every section is also an API, so an agent reads the same numbers you see.
 | `/api/direction` | Direction test results, and the calls that passed |
 | `/api/predictions` · `/api/analytics` | Model forecasts, accuracy and backtests |
 | `/api/market` · `/api/macro` | Prices, indicators and economic data |
-| `/api/geopolitics` | Tension index and headlines |
+| `/api/geopolitics` | Tension index, top stories and headlines |
 | `/api/business` | Online-income guides and calculators |
 | `/api/scanner` · `/api/agent` | Scanner and paper-trading agent |
 

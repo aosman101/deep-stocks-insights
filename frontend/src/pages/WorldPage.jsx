@@ -9,7 +9,7 @@ import PageHeader from '../components/ui/PageHeader'
 import { PageSkeleton, Skeleton } from '../components/ui/Skeleton'
 import TopStories from '../components/ui/TopStories'
 import { showLatest } from '../lib/showLatest'
-import { WATCHED_MARKETS } from '../lib/world'
+import { WATCHED_MARKETS, marketName } from '../lib/world'
 import TrendLine from '../components/charts/TrendLine'
 
 export default function WorldPage() {
@@ -112,7 +112,7 @@ export default function WorldPage() {
                 {markets.map((row) => (
                   <tr key={row.asset} className="group border-b border-surface-border/50 transition-colors hover:bg-surface-hover/50">
                     <td className="py-2">
-                      <Link to={`/markets?asset=${row.asset}`} className="font-medium text-white transition-colors group-hover:text-ember-400">{row.name}</Link>
+                      <Link to={`/markets?asset=${row.asset}`} className="font-medium text-white transition-colors group-hover:text-ember-400">{marketName(row.asset)}</Link>
                     </td>
                     <td className="py-2 text-right font-mono text-gray-200">±{row.horizons[0].expected_move_pct.toFixed(1)}%</td>
                     <td className="py-2 pl-4">

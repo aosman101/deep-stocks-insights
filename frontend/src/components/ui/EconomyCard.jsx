@@ -26,7 +26,7 @@ export default function EconomyCard({ macro, loading }) {
         <h3 className="font-display text-base font-semibold text-parchment">Economic indicators</h3>
         {!loading && macro && (
           <p className={`text-right text-[11px] ${live ? 'text-parchment-faint' : 'text-ember-500'}`}>
-            {live ? 'Source: FRED' : 'Sample figures. Add a FRED key for live data'}
+            {live ? 'Source: FRED' : 'Sample figures, no FRED key'}
           </p>
         )}
       </div>

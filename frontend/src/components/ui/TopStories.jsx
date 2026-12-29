@@ -31,9 +31,9 @@ function Story({ story, rank }) {
         </div>
         {story.more.length > 0 ? (
           <>
-            <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="mt-3 inline-flex items-center gap-1.5 text-xs text-parchment-muted transition-colors hover:text-parchment">
+            <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="mt-3 inline-flex items-center gap-1.5 text-left text-xs text-parchment-muted transition-colors hover:text-parchment">
               {story.reports} reports from {story.sources.join(', ')}
-              <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
+              <ChevronDown className={`h-3.5 w-3.5 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
             </button>
             <Expandable open={open}>
               <ul className="space-y-2 pt-3 text-sm">

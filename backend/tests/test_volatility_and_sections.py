@@ -1,6 +1,7 @@
 """Volatility forecasts, online income and geopolitics."""
 
-from datetime import date, datetime
+import re
+from datetime import date, datetime, timedelta, timezone
 
 import numpy as np
 import pandas as pd
@@ -11,6 +12,8 @@ from app.services import geopolitics_service as geo
 from app.services import volatility_service as vol
 from tests.conftest import make_ohlcv
 from tests.test_api import auth, client, history  # noqa: F401  (shared fixtures)
+
+NEWS_NOW = datetime(2026, 12, 29, 12, tzinfo=timezone.utc)
 
 
 def test_ranges_hold_most_moves_and_follow_volatility():
