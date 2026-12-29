@@ -1,162 +1,104 @@
-/**
- * IndicatorChart — Renders RSI, MACD, Stochastic, Williams%R, CCI, ADX, ATR
- * as separate sub-chart panels stacked below the price chart.
- */
-import {
-  ComposedChart, Line, Bar, XAxis, YAxis, CartesianGrid,
-  Tooltip, ResponsiveContainer, ReferenceLine,
-} from 'recharts'
+/** RSI, MACD and the other indicators, each in its own pane, sharing the price chart's crosshair. */
+import { useMemo } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import { Bar, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { useChartMotion } from '../../hooks/useChartMotion'
+import { axisProps, CHART, formatCompact } from '../../lib/chart'
+import { EASE } from '../../lib/motion'
+import { ChartLegend, crosshair, TooltipBox, TooltipRow } from './ChartParts'
 
-function SmallTooltip({ active, payload, label }) {
+const MAX_ANIMATED = 800
+
+const PANES = {
+  RSI: {
+    title: 'RSI (14)', domain: [0, 100], ticks: [30, 50, 70],
+    guides: [[70, CHART.down], [30, CHART.up]],
+    lines: [['rsi_14', 'RSI', CHART.blue]],
+  },
+  MACD: {
+    title: 'MACD (12,26,9)', guides: [[0, CHART.quiet]],
+    bar: ['macd_histogram', 'Histogram'],
+    lines: [['macd', 'MACD', CHART.blue], ['macd_signal', 'Signal', CHART.amber]],
+  },
+  Stochastic: {
+    title: 'Stochastic (14,3,3)', domain: [0, 100], ticks: [20, 50, 80],
+    guides: [[80, CHART.down], [20, CHART.up]],
+    lines: [['stoch_k', '%K', CHART.blue], ['stoch_d', '%D', CHART.amber]],
+  },
+  ADX: {
+    title: 'ADX (14)', domain: [0, 100], ticks: [25, 50, 75], guides: [[25, CHART.quiet]],
+    lines: [['adx_14', 'ADX', CHART.blue], ['plus_di', '+DI', CHART.up], ['minus_di', '-DI', CHART.down]],
+  },
+  ATR: { title: 'ATR (14)', guides: [], lines: [['atr_14', 'ATR', CHART.blue]] },
+  Williams: {
+    title: 'Williams %R (14)', domain: [-100, 0], ticks: [-80, -50, -20],
+    guides: [[-20, CHART.down], [-80, CHART.up]],
+    lines: [['williams_r', '%R', CHART.blue]],
+  },
+  CCI: {
+    title: 'CCI (20)', guides: [[100, CHART.down], [-100, CHART.up], [0, CHART.quiet]],
+    lines: [['cci_20', 'CCI', CHART.blue]],
+  },
+}
+
+function PaneTooltip({ active, payload }) {
   if (!active || !payload?.length) return null
   return (
-    <div className="bg-surface-card border border-surface-border rounded-lg px-2 py-1.5 text-xs">
-      <p className="text-gray-400 mb-0.5">{label}</p>
-      {payload.map((p, i) => (
-        <p key={i} style={{ color: p.color ?? '#fff' }}>
-          {p.name}: <span className="font-mono">{Number(p.value).toFixed(2)}</span>
-        </p>
+    <TooltipBox>
+      {payload.map((entry) => entry.value != null && (
+        <TooltipRow key={entry.dataKey} label={entry.name} color={entry.stroke ?? entry.fill} value={Number(entry.value).toFixed(2)} />
       ))}
-    </div>
+    </TooltipBox>
   )
 }
 
-function SubChart({ title, children, height = 100 }) {
+function Pane({ pane, rows, syncId, height }) {
+  const chartMotion = useChartMotion(600)
+  const series = rows.length <= MAX_ANIMATED ? chartMotion : { isAnimationActive: false }
   return (
-    <div className="mt-2">
-      <p className="text-xs text-gray-500 font-medium ml-2 mb-1">{title}</p>
+    <div className="pt-4">
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs font-medium text-parchment">{pane.title}</p>
+        {pane.lines.length > 1 && <ChartLegend items={pane.lines.map(([, label, color]) => ({ label, color }))} />}
+      </div>
       <ResponsiveContainer width="100%" height={height}>
-        {children}
+        <ComposedChart data={rows} syncId={syncId} margin={{ top: 4, right: 16, left: 0, bottom: 0 }}>
+          <CartesianGrid stroke={CHART.grid} vertical={false} />
+          <XAxis dataKey="index" hide />
+          <YAxis domain={pane.domain ?? ['auto', 'auto']} ticks={pane.ticks} {...axisProps} width={60} tickFormatter={formatCompact} />
+          <Tooltip content={<PaneTooltip />} cursor={crosshair} isAnimationActive={false} />
+          {pane.guides.map(([level, color]) => <ReferenceLine key={level} y={level} stroke={color} strokeDasharray="3 3" strokeOpacity={0.6} />)}
+          {pane.bar && (
+            <Bar dataKey={pane.bar[0]} name={pane.bar[1]} fill={CHART.quiet} maxBarSize={6} isAnimationActive={false}>
+              {rows.map((row) => <Cell key={row.index} fill={row[pane.bar[0]] >= 0 ? CHART.up : CHART.down} fillOpacity={0.6} />)}
+            </Bar>
+          )}
+          {pane.lines.map(([key, label, color]) => (
+            <Line key={key} type="monotone" dataKey={key} name={label} stroke={color} strokeWidth={1.75} dot={false} connectNulls {...series} />
+          ))}
+        </ComposedChart>
       </ResponsiveContainer>
     </div>
   )
 }
 
-export default function IndicatorChart({
-  data = [],
-  indicators = ['RSI', 'MACD'],
-}) {
-  if (!data.length) return null
-
-  const formatted = data.map(d => ({
-    ...d,
-    date: new Date(d.timestamp ?? d.date).toLocaleDateString('en-GB', { month: 'short', day: 'numeric' }),
-  }))
-
-  const tickProps = {
-    tick: { fill: '#6b7280', fontSize: 9 },
-    tickLine: false,
-    axisLine: false,
-    interval: 'preserveStartEnd',
-  }
-
+export default function IndicatorChart({ data = [], indicators = ['RSI', 'MACD'], syncId, height = 110 }) {
+  const rows = useMemo(() => data.map((day, index) => ({ ...day, index })), [data])
+  if (!rows.length) return null
   return (
-    <div>
-      {indicators.includes('RSI') && (
-        <SubChart title="RSI (14)">
-          <ComposedChart data={formatted} margin={{ top: 4, right: 48, left: 8, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#2a3347" vertical={false} />
-            <XAxis dataKey="date" {...tickProps} hide />
-            <YAxis domain={[0, 100]} ticks={[30, 50, 70]} {...tickProps} width={28} />
-            <Tooltip content={<SmallTooltip />} />
-            <ReferenceLine y={70} stroke="#ef4444" strokeDasharray="3 3" strokeOpacity={0.5} />
-            <ReferenceLine y={30} stroke="#22c55e" strokeDasharray="3 3" strokeOpacity={0.5} />
-            <Line type="monotone" dataKey="rsi_14" name="RSI" stroke="#60a5fa" strokeWidth={1.5} dot={false} connectNulls />
-          </ComposedChart>
-        </SubChart>
-      )}
-
-      {indicators.includes('MACD') && (
-        <SubChart title="MACD (12,26,9)">
-          <ComposedChart data={formatted} margin={{ top: 4, right: 48, left: 8, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#2a3347" vertical={false} />
-            <XAxis dataKey="date" {...tickProps} hide />
-            <YAxis {...tickProps} width={28} />
-            <Tooltip content={<SmallTooltip />} />
-            <ReferenceLine y={0} stroke="#4b5563" />
-            <Bar dataKey="macd_histogram" name="Histogram" fill="#6b7280"
-              shape={(props) => {
-                const fill = props.value >= 0 ? '#22c55e' : '#ef4444'
-                return <rect {...props} fill={fill} fillOpacity={0.7} />
-              }}
-              maxBarSize={6}
-            />
-            <Line type="monotone" dataKey="macd" name="MACD" stroke="#60a5fa" strokeWidth={1.5} dot={false} connectNulls />
-            <Line type="monotone" dataKey="macd_signal" name="Signal" stroke="#f97316" strokeWidth={1.5} dot={false} connectNulls />
-          </ComposedChart>
-        </SubChart>
-      )}
-
-      {indicators.includes('Stochastic') && (
-        <SubChart title="Stochastic (14,3,3)">
-          <ComposedChart data={formatted} margin={{ top: 4, right: 48, left: 8, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#2a3347" vertical={false} />
-            <XAxis dataKey="date" {...tickProps} hide />
-            <YAxis domain={[0, 100]} ticks={[20, 50, 80]} {...tickProps} width={28} />
-            <Tooltip content={<SmallTooltip />} />
-            <ReferenceLine y={80} stroke="#ef4444" strokeDasharray="3 3" strokeOpacity={0.5} />
-            <ReferenceLine y={20} stroke="#22c55e" strokeDasharray="3 3" strokeOpacity={0.5} />
-            <Line type="monotone" dataKey="stoch_k" name="%K" stroke="#a78bfa" strokeWidth={1.5} dot={false} connectNulls />
-            <Line type="monotone" dataKey="stoch_d" name="%D" stroke="#f97316" strokeWidth={1.5} dot={false} connectNulls />
-          </ComposedChart>
-        </SubChart>
-      )}
-
-      {indicators.includes('ADX') && (
-        <SubChart title="ADX (14)">
-          <ComposedChart data={formatted} margin={{ top: 4, right: 48, left: 8, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#2a3347" vertical={false} />
-            <XAxis dataKey="date" {...tickProps} hide />
-            <YAxis domain={[0, 100]} ticks={[25, 50, 75]} {...tickProps} width={28} />
-            <Tooltip content={<SmallTooltip />} />
-            <ReferenceLine y={25} stroke="#f59e0b" strokeDasharray="3 3" strokeOpacity={0.5} />
-            <Line type="monotone" dataKey="adx_14" name="ADX" stroke="#34d399" strokeWidth={1.5} dot={false} connectNulls />
-            <Line type="monotone" dataKey="plus_di" name="+DI" stroke="#22c55e" strokeWidth={1} dot={false} connectNulls />
-            <Line type="monotone" dataKey="minus_di" name="-DI" stroke="#ef4444" strokeWidth={1} dot={false} connectNulls />
-          </ComposedChart>
-        </SubChart>
-      )}
-
-      {indicators.includes('ATR') && (
-        <SubChart title="ATR (14)">
-          <ComposedChart data={formatted} margin={{ top: 4, right: 48, left: 8, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#2a3347" vertical={false} />
-            <XAxis dataKey="date" {...tickProps} />
-            <YAxis {...tickProps} width={28} />
-            <Tooltip content={<SmallTooltip />} />
-            <Line type="monotone" dataKey="atr_14" name="ATR" stroke="#f59e0b" strokeWidth={1.5} dot={false} connectNulls />
-          </ComposedChart>
-        </SubChart>
-      )}
-
-      {indicators.includes('Williams') && (
-        <SubChart title="Williams %R (14)">
-          <ComposedChart data={formatted} margin={{ top: 4, right: 48, left: 8, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#2a3347" vertical={false} />
-            <XAxis dataKey="date" {...tickProps} hide />
-            <YAxis domain={[-100, 0]} ticks={[-80, -50, -20]} {...tickProps} width={28} />
-            <Tooltip content={<SmallTooltip />} />
-            <ReferenceLine y={-20} stroke="#ef4444" strokeDasharray="3 3" strokeOpacity={0.5} />
-            <ReferenceLine y={-80} stroke="#22c55e" strokeDasharray="3 3" strokeOpacity={0.5} />
-            <Line type="monotone" dataKey="williams_r" name="%R" stroke="#e879f9" strokeWidth={1.5} dot={false} connectNulls />
-          </ComposedChart>
-        </SubChart>
-      )}
-
-      {indicators.includes('CCI') && (
-        <SubChart title="CCI (20)">
-          <ComposedChart data={formatted} margin={{ top: 4, right: 48, left: 8, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#2a3347" vertical={false} />
-            <XAxis dataKey="date" {...tickProps} hide />
-            <YAxis {...tickProps} width={28} />
-            <Tooltip content={<SmallTooltip />} />
-            <ReferenceLine y={100}  stroke="#ef4444" strokeDasharray="3 3" strokeOpacity={0.5} />
-            <ReferenceLine y={-100} stroke="#22c55e" strokeDasharray="3 3" strokeOpacity={0.5} />
-            <ReferenceLine y={0} stroke="#4b5563" />
-            <Line type="monotone" dataKey="cci_20" name="CCI" stroke="#fb923c" strokeWidth={1.5} dot={false} connectNulls />
-          </ComposedChart>
-        </SubChart>
-      )}
-    </div>
+    <AnimatePresence initial={false}>
+      {Object.keys(PANES).filter((key) => indicators.includes(key)).map((key) => (
+        <motion.div
+          key={key}
+          initial={{ height: 0, opacity: 0 }}
+          animate={{ height: 'auto', opacity: 1, transitionEnd: { overflow: 'visible' } }}
+          exit={{ height: 0, opacity: 0, overflow: 'hidden' }}
+          transition={{ duration: 0.35, ease: EASE }}
+          style={{ overflow: 'hidden' }}
+        >
+          <Pane pane={PANES[key]} rows={rows} syncId={syncId} height={height} />
+        </motion.div>
+      ))}
+    </AnimatePresence>
   )
 }

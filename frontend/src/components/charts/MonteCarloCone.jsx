@@ -1,129 +1,70 @@
 /**
- * MonteCarloCone
- * Renders the Monte Carlo simulation fan chart:
- *   - solid line for historical close prices
- *   - shaded bands for percentile cones (p5-p95, p25-p75)
- *   - dashed line for median projection
+ * Simulated price paths: the past as a solid line, then bands holding 50% and 90% of the
+ * simulations around a dashed middle.
  */
-import {
-  ComposedChart, Line, Area, XAxis, YAxis,
-  CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, Legend,
-} from 'recharts'
+import { useMemo } from 'react'
+import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { useChartMotion } from '../../hooks/useChartMotion'
+import { axisProps, CHART, formatAxisPrice, formatChartPrice } from '../../lib/chart'
+import { ChartLegend, crosshair, TooltipBox, TooltipRow } from './ChartParts'
 
-function MCTooltip({ active, payload, label }) {
+const NAMES = { close: 'Actual', median: 'Middle of simulations', p25_p75: 'Half of simulations', p5_p95: '9 in 10 simulations' }
+
+function ConeTooltip({ active, payload, label }) {
   if (!active || !payload?.length) return null
+  const day = payload[0].payload
+  const keys = day.isJoin ? ['close'] : ['close', 'median', 'p25_p75', 'p5_p95']
   return (
-    <div className="bg-surface-card border border-surface-border rounded-lg px-3 py-2 text-xs">
-      <p className="text-gray-400 mb-1">{label}</p>
-      {payload.map((p, i) => p.value != null && (
-        <p key={i} style={{ color: p.color }}>
-          {p.name}: <span className="font-mono">{[].concat(p.value).map(v => `$${Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 })}`).join(' – ')}</span>
-        </p>
+    <TooltipBox title={label}>
+      {keys.filter((key) => day[key] != null).map((key) => (
+        <TooltipRow key={key} label={NAMES[key]} value={[].concat(day[key]).map((value) => `$${formatChartPrice(value)}`).join(' – ')} />
       ))}
-    </div>
+    </TooltipBox>
   )
 }
 
 export default function MonteCarloCone({ historicalData = [], projectionData = [], height = 260 }) {
-  // historicalData: [{date, close}, ...]
-  // projectionData: [{date, p5, p25, median, p75, p95}, ...]
-
-  const histFormatted = historicalData.slice(-60).map(d => ({
-    date: new Date(d.timestamp ?? d.date).toLocaleDateString('en-GB', { month: 'short', day: 'numeric' }),
-    close: d.close,
-  }))
-
-  const projFormatted = projectionData.map((d, i) => ({
-    date: `+${i + 1}d`,
-    p5_p95: [d.p5, d.p95],
-    p25_p75: [d.p25, d.p75],
-    median: d.median,
-  }))
-
-  // The projection starts from the last real price, so the cone joins the line.
-  const last = histFormatted[histFormatted.length - 1]
-  if (last && projFormatted.length) {
-    Object.assign(last, { median: last.close, p5_p95: [last.close, last.close], p25_p75: [last.close, last.close] })
-  }
-  const combined = [...histFormatted, ...projFormatted]
+  const motion = useChartMotion(900)
+  const { rows, today } = useMemo(() => {
+    const past = historicalData.slice(-60).map((day) => ({
+      date: new Date(day.timestamp ?? day.date).toLocaleDateString('en-GB', { month: 'short', day: 'numeric' }),
+      close: day.close,
+    }))
+    const future = projectionData.map((day, index) => ({
+      date: `+${index + 1}d`, p5_p95: [day.p5, day.p95], p25_p75: [day.p25, day.p75], median: day.median,
+    }))
+    // The projection starts from the last real price, so the cone joins the line.
+    const last = past[past.length - 1]
+    if (last && future.length) {
+      Object.assign(last, { isJoin: true, median: last.close, p5_p95: [last.close, last.close], p25_p75: [last.close, last.close] })
+    }
+    return { rows: [...past, ...future], today: last?.date }
+  }, [historicalData, projectionData])
 
   return (
-    <ResponsiveContainer width="100%" height={height}>
-      <ComposedChart data={combined} margin={{ top: 8, right: 16, bottom: 8, left: 8 }}>
-        <defs>
-          <linearGradient id="coneWide" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%"  stopColor="#3b82f6" stopOpacity={0.15} />
-            <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.05} />
-          </linearGradient>
-          <linearGradient id="coneNarrow" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%"  stopColor="#3b82f6" stopOpacity={0.3} />
-            <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.1} />
-          </linearGradient>
-        </defs>
-
-        <CartesianGrid strokeDasharray="3 3" stroke="#2a3347" vertical={false} />
-        <XAxis
-          dataKey="date"
-          tick={{ fill: '#6b7280', fontSize: 10 }}
-          tickLine={false}
-          axisLine={false}
-          interval="preserveStartEnd"
-        />
-        <YAxis
-          tick={{ fill: '#6b7280', fontSize: 10 }}
-          tickLine={false}
-          axisLine={false}
-          tickFormatter={v => v >= 1000 ? `$${(v/1000).toFixed(1)}k` : `$${v.toFixed(v < 10 ? 2 : 0)}`}
-          width={60}
-          domain={['auto', 'auto']}
-        />
-        <Tooltip content={<MCTooltip />} />
-        <Legend wrapperStyle={{ fontSize: '11px', color: '#9ca3af' }} />
-
-        {/* Wide band p5–p95 */}
-        <Area
-          type="monotone"
-          dataKey="p5_p95"
-          name="90% range"
-          fill="url(#coneWide)"
-          stroke="none"
-          connectNulls
-        />
-
-        {/* Narrow band p25–p75 */}
-        <Area
-          type="monotone"
-          dataKey="p25_p75"
-          name="50% range"
-          fill="url(#coneNarrow)"
-          stroke="#3b82f640"
-          strokeWidth={1}
-          connectNulls
-        />
-
-        {/* Historical line */}
-        <Line
-          type="monotone"
-          dataKey="close"
-          name="Actual"
-          stroke="#60a5fa"
-          strokeWidth={2}
-          dot={false}
-          connectNulls
-        />
-
-        {/* Median projection */}
-        <Line
-          type="monotone"
-          dataKey="median"
-          name="Median forecast"
-          stroke="#f59e0b"
-          strokeWidth={2}
-          strokeDasharray="5 3"
-          dot={false}
-          connectNulls
-        />
-      </ComposedChart>
-    </ResponsiveContainer>
+    <div>
+      <ChartLegend
+        className="mb-3"
+        items={[
+          { label: NAMES.close, color: CHART.ink },
+          { label: NAMES.median, color: CHART.up, dashed: true },
+          { label: NAMES.p25_p75, color: 'rgba(16,185,129,0.5)', block: true },
+          { label: NAMES.p5_p95, color: 'rgba(16,185,129,0.22)', block: true },
+        ]}
+      />
+      <ResponsiveContainer width="100%" height={height}>
+        <ComposedChart data={rows} margin={{ top: 16, right: 16, bottom: 4, left: 0 }}>
+          <CartesianGrid stroke={CHART.grid} vertical={false} />
+          <XAxis dataKey="date" {...axisProps} minTickGap={36} />
+          <YAxis {...axisProps} tickFormatter={formatAxisPrice} width={60} domain={['auto', 'auto']} />
+          <Tooltip content={<ConeTooltip />} cursor={crosshair} isAnimationActive={false} />
+          <Area type="monotone" dataKey="p5_p95" fill={CHART.up} fillOpacity={0.18} stroke="none" {...motion} />
+          <Area type="monotone" dataKey="p25_p75" fill={CHART.up} fillOpacity={0.3} stroke="none" {...motion} />
+          <Line type="monotone" dataKey="close" stroke={CHART.ink} strokeWidth={2} dot={false} {...motion} />
+          <Line type="monotone" dataKey="median" stroke={CHART.up} strokeWidth={2} strokeDasharray="5 4" dot={false} {...motion} />
+          {today && <ReferenceLine x={today} stroke={CHART.quiet} strokeDasharray="2 3" label={{ value: 'Latest', position: 'top', fill: CHART.axis, fontSize: 10 }} />}
+        </ComposedChart>
+      </ResponsiveContainer>
+    </div>
   )
 }
