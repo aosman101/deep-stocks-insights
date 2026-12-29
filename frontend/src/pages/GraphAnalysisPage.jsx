@@ -16,7 +16,7 @@ import { formatChartPrice, formatCompact } from '../lib/chart'
 import PriceChart from '../components/charts/PriceChart'
 import IndicatorChart from '../components/charts/IndicatorChart'
 import CorrelationHeatmap from '../components/charts/CorrelationHeatmap'
-import { Check, ChevronDown, ChevronLeft, ChevronRight, LineChart, Maximize2, RefreshCw, Settings2, ZoomIn, ZoomOut } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Maximize2, RefreshCw, Settings2, ZoomIn, ZoomOut } from 'lucide-react'
 
 const PERIOD_OPTIONS = ['1mo','3mo','6mo','1y','2y','5y','25y']
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
-import { AlertTriangle, Briefcase, Calculator, ExternalLink } from 'lucide-react'
+import { AlertTriangle, Calculator, ExternalLink } from 'lucide-react'
 import { businessApi } from '../services/api'
 import AnimatedNumber from '../components/motion/AnimatedNumber'
 import Meter from '../components/motion/Meter'

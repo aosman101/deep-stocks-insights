@@ -18,20 +18,7 @@ import MoveForecast, { formatPrice } from '../components/predict/MoveForecast'
 import RiskPlanner from '../components/predict/RiskPlanner'
 import DirectionChecks from '../components/predict/DirectionChecks'
 import { DEFAULT_PREDICT_ASSET, getDefaultModelKeys } from '../lib/predictConfig'
-import {
-  Activity,
-  BarChart2,
-  BrainCircuit,
-  Cpu,
-  Gauge,
-  Info,
-  Layers3,
-  RefreshCw,
-  Shield,
-  Sparkles,
-  Target,
-  TrendingUp,
-} from 'lucide-react'
+import { Activity, BarChart2, BrainCircuit, Cpu, Gauge, Info, Layers3, RefreshCw, Shield, Sparkles, TrendingUp } from 'lucide-react'
 
 const MODEL_META = {
   nhits: {

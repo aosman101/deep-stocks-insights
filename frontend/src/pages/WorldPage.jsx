@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
-import { Activity, ExternalLink, Globe, Newspaper, Search } from 'lucide-react'
+import { Activity, ExternalLink, Newspaper, Search } from 'lucide-react'
 import { geopoliticsApi, volatilityApi } from '../services/api'
 import AnimatedNumber from '../components/motion/AnimatedNumber'
 import Meter from '../components/motion/Meter'

@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { scannerApi, marketApi } from '../services/api'
+import { scannerApi } from '../services/api'
 import { errorText } from '../lib/errorText'
 import SignalBadge from '../components/ui/SignalBadge'
 import LoadingSpinner from '../components/ui/LoadingSpinner'

@@ -1,5 +1,5 @@
 import { useWebSocket } from '../../hooks/useWebSocket'
-import { Menu, Radio, Clock, Search } from 'lucide-react'
+import { Menu, Clock, Search } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useQuotes } from '../../hooks/useQuotes'
 import AnimatedNumber from '../motion/AnimatedNumber'
@@ -55,9 +55,6 @@ function PriceTicker({ asset, label, quote }) {
 export default function Navbar({ onMenuToggle, onSearch }) {
   const { quotes, updatedAt: lastRefresh } = useQuotes(NAV_ASSETS)
 
-  const issueDate = new Date().toLocaleDateString('en-GB', {
-    weekday: 'short', day: '2-digit', month: 'short', year: 'numeric',
-  }).toUpperCase()
 
   return (
     <header className="relative flex-shrink-0 border-b border-surface-border bg-surface-card/70 backdrop-blur-md">

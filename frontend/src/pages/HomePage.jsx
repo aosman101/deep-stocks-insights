@@ -19,10 +19,7 @@ import FearGreedGauge from '../components/ui/FearGreedGauge'
 import MacroCard from '../components/ui/MacroCard'
 import SignalBadge from '../components/ui/SignalBadge'
 import NewsFeed from '../components/ui/NewsFeed'
-import {
-  TrendingUp, TrendingDown, Activity, BarChart2,
-  Zap, Globe, ArrowUpRight, Bot, LineChart, Briefcase, BookOpen,
-} from 'lucide-react'
+import { TrendingUp, TrendingDown, Zap, Globe, ArrowUpRight, Bot, LineChart } from 'lucide-react'
 
 const TOP_ASSETS = ['BTC', 'ETH', 'GOLD', 'TSLA', 'AAPL', 'MSFT', 'NVDA', 'AMZN']
 

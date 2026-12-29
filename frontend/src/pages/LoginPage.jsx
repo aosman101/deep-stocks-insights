@@ -29,7 +29,7 @@ export default function LoginPage() {
   }
 
   return (
-    <AuthLayout tag="Credentials" title="Sign in." subtitle={<>Enter the terminal. <span className="caret" /></>}>
+    <AuthLayout title="Welcome back" subtitle="Sign in to continue.">
       <FormError message={error} />
       <form onSubmit={handleSubmit} className="space-y-5">
         <div>
@@ -41,17 +41,14 @@ export default function LoginPage() {
         </div>
         <PasswordField label="Password" name="password" value={form.password} onChange={handleChange} required autoComplete="current-password" />
         <button type="submit" disabled={loading} className="btn-primary group w-full">
-          {loading ? <><span className="h-1.5 w-1.5 animate-pulse bg-surface" /> Signing in…</> : (
-            <>Enter Terminal <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" /></>
+          {loading ? <><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-surface" /> Signing in…</> : (
+            <>Sign in <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" /></>
           )}
         </button>
       </form>
-      <div className="mt-10 flex items-center gap-3">
-        <div className="h-px flex-1 bg-surface-border" /><span className="eyebrow">New here?</span><div className="h-px flex-1 bg-surface-border" />
-      </div>
-      <Link to="/register" className="btn-ghost group mt-6 w-full">
-        Create an account <ArrowRight className="h-3.5 w-3.5 opacity-60 transition-all group-hover:translate-x-1 group-hover:opacity-100" />
-      </Link>
+      <p className="mt-8 text-center text-sm text-parchment-muted">
+        New here? <Link to="/register" className="link-underline font-medium">Create an account</Link>
+      </p>
     </AuthLayout>
   )
 }

@@ -22,18 +22,7 @@ import {
   ComposedChart, Line, Bar, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer, ReferenceLine, Cell,
 } from 'recharts'
-import {
-  ArrowDown,
-  ArrowUp,
-  GitCompare,
-  CheckCircle2,
-  XCircle,
-  BarChart2,
-  Cpu,
-  Gauge,
-  Layers3,
-  Sparkles,
-} from 'lucide-react'
+import { ArrowDown, ArrowUp, CheckCircle2, XCircle, BarChart2, Cpu, Gauge, Layers3, Sparkles } from 'lucide-react'
 
 const PERIOD_OPTIONS = [
   { value: '6mo', label: '6M' },

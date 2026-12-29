@@ -48,9 +48,9 @@ export default function RegisterPage() {
 
   if (success) {
     return (
-      <AuthLayout tag="Welcome" title="You're in." subtitle="Account created. Taking you to sign in…">
+      <AuthLayout title="Account created" subtitle="Taking you to sign in…">
         <svg viewBox="0 0 64 64" className="h-20 w-20" fill="none" stroke="#f9c27a" strokeWidth="2.5" aria-hidden="true">
-          <motion.rect x="3" y="3" width="58" height="58" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.7 }} />
+          <motion.circle cx="32" cy="32" r="29" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.7 }} />
           <motion.path d="M18 33 L28 43 L47 22" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.4, delay: 0.6 }} />
         </svg>
       </AuthLayout>
@@ -58,7 +58,7 @@ export default function RegisterPage() {
   }
 
   return (
-    <AuthLayout tag="New account" title="Join the desk." subtitle="It takes less than a minute.">
+    <AuthLayout title="Create your account" subtitle="It takes less than a minute.">
       <FormError message={error} />
       <form onSubmit={handleSubmit} className="space-y-5">
         {FIELDS.map(({ name, label, type = 'text', ...rest }) => (
