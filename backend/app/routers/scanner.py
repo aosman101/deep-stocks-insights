@@ -37,6 +37,8 @@ async def full_scan(
         raise HTTPException(status_code=400, detail=f"asset_type must be one of {', '.join(SCAN_ASSET_TYPES)}")
     try:
         from app.services.scanner_service import run_scanner
+        from app.services.warm_service import keep_scan_warm
+        keep_scan_warm(asset_type, top_n)
         return await run_scanner(asset_type=asset_type, top_n=top_n, max_age_minutes=0 if force_refresh else None)
     except Exception as e:
         logger.error(f"Scanner error: {e}", exc_info=True)

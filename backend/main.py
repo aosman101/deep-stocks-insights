@@ -125,6 +125,15 @@ async def lifespan(app: FastAPI):
         )
 
     scheduler.add_job(refresh_quotes, "interval", minutes=1, id="quote_refresh")
+    from app.services.warm_service import TICK_SECONDS, refresh_due, warm_first_pages
+    warm_first_pages()
+    scheduler.add_job(
+        refresh_due,
+        "interval",
+        seconds=TICK_SECONDS,
+        id="keep_warm",
+        next_run_time=datetime.now() + timedelta(seconds=2),
+    )
     scheduler.add_job(
         score_and_trim,
         "interval",

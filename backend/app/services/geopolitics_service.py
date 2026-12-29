@@ -58,11 +58,20 @@ _cache: Dict[str, tuple[float, Optional[dict]]] = {}
 _locks: Dict[str, asyncio.Lock] = {}
 
 
-async def _cached(key: str, ttl: float, retry: float, load) -> Optional[dict]:
-    """Fresh value, or the last good one when a source is down (tried again after `retry` seconds)."""
+async def _cached(key: str, ttl: float, retry: float, load, early: float = 0) -> Optional[dict]:
+    """
+    Fresh value, or the last good one when a source is down (tried again after `retry` seconds).
+    `early` loads a new one that many seconds ahead; readers get the saved one meanwhile.
+    """
+    def fresh() -> Optional[tuple]:
+        entry = _cache.get(key)
+        return entry if entry and entry[0] > time.monotonic() + early else None
+
+    if fresh():
+        return _cache[key][1]
     async with _locks.setdefault(key, asyncio.Lock()):
         entry = _cache.get(key)
-        if entry and entry[0] > time.monotonic():
+        if fresh():
             return entry[1]
         try:
             value = await load()
@@ -170,10 +179,10 @@ async def _load_headlines() -> dict:
     return {"items": items, "unavailable": missing}
 
 
-async def get_overview(topic: Optional[str] = None, limit: int = 40) -> dict:
+async def get_overview(topic: Optional[str] = None, limit: int = 40, early: float = 0) -> dict:
     index, headlines = await asyncio.gather(
-        _cached("index", 12 * 3600, 600, _load_index),
-        _cached("headlines", 900, 120, _load_headlines),
+        _cached("index", 12 * 3600, 600, _load_index, early),
+        _cached("headlines", 900, 120, _load_headlines, early),
     )
     items = [
         item for item in (headlines or {}).get("items", [])

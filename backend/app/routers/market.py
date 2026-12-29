@@ -69,8 +69,10 @@ async def live_quote(
 ):
     """Fetch the latest live price quote for a supported asset."""
     from app.services.market_service import get_live_quote, quote_is_valid, upsert_live_quote
+    from app.services.warm_service import keep_quotes_warm
 
     asset = _validate_asset(asset)
+    keep_quotes_warm([asset])
     try:
         quote = await get_live_quote(asset)
         if not quote_is_valid(quote):
@@ -94,6 +96,7 @@ async def all_quotes(
 ):
     """Fetch live quotes for one or more assets simultaneously."""
     from app.services.market_service import get_live_quote, quote_is_valid, upsert_live_quote
+    from app.services.warm_service import keep_quotes_warm
 
     requested_assets = [
         asset.strip().upper()
@@ -101,6 +104,7 @@ async def all_quotes(
         if asset.strip()
     ]
     requested_assets = list(dict.fromkeys(requested_assets))
+    keep_quotes_warm(requested_assets)
 
     results = await asyncio.gather(
         *(get_live_quote(asset) for asset in requested_assets),

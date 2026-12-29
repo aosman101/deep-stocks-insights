@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from app.core.dependencies import get_current_active_user
 from app.models.user import User
 from app.services.geopolitics_service import TOPICS, get_overview
+from app.services.warm_service import keep_world_warm
 
 router = APIRouter(prefix="/api/geopolitics", tags=["Geopolitics"])
 
@@ -19,4 +20,5 @@ async def geopolitics(
 ):
     if topic is not None and topic not in TOPICS:
         raise HTTPException(status_code=400, detail=f"topic must be one of {', '.join(TOPICS)}")
+    keep_world_warm()
     return await get_overview(topic, limit)

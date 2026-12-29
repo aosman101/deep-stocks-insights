@@ -28,6 +28,7 @@ async def macro_snapshot(_: User = Depends(get_current_active_user)):
     GDP, Unemployment, VIX, Crypto Fear & Greed Index, and contextual insights
     for BTC and Gold.
     """
+    keep_macro_warm()
     return await get_macro_snapshot(fred_api_key=_fred_key())
 
 

@@ -46,15 +46,17 @@ FAILED_TTL = 15       # failed or empty responses are retried soon
 GOLD_API_DISABLE_TTL = 3600
 
 
-def _get_cached_quote(asset: str) -> Optional[Dict]:
+def _get_cached_quote(asset: str, early: float = 0) -> Optional[Dict]:
     entry = _quote_cache.get(asset)
-    if entry and entry[0] > time.monotonic():
+    if entry and entry[0] > time.monotonic() + early:
         return entry[1]
     return None
 
 
 def _set_cached_quote(asset: str, data: Dict):
     ttl = QUOTE_TTL if quote_is_valid(data) else FAILED_TTL
+    if ttl == FAILED_TTL and quote_is_valid(_get_cached_quote(asset)):
+        return   # an early refresh failed: the saved price is still good
     _quote_cache[asset] = (time.monotonic() + ttl, data)
 
 
@@ -337,16 +339,17 @@ def _yfinance_gold_quote() -> Dict:
 #  Unified public API
 # ─────────────────────────────────────────────────────────────
 
-async def get_live_quote(asset: str) -> Dict:
+async def get_live_quote(asset: str, early: float = 0) -> Dict:
     """
     Return the latest live quote for any supported asset.
     Uses an in-memory cache (60 s TTL) so rapid page loads don't re-hit APIs.
+    `early` fetches a new price that many seconds before the saved one runs out.
     """
     from app.services.asset_registry import get_asset, get_yfinance_ticker
 
     asset = asset.upper()
 
-    cached = _get_cached_quote(asset)
+    cached = _get_cached_quote(asset, early)
     if cached is not None:
         return cached
 

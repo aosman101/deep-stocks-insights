@@ -31,11 +31,12 @@ _cache: Dict[str, dict] = {}
 CACHE_TTL_MINUTES = 60
 
 
-def _is_fresh(key: str) -> bool:
+def _is_fresh(key: str, early: float = 0) -> bool:
+    """`early` counts a saved copy as used up that many seconds before it is."""
     if key not in _cache:
         return False
     age = datetime.utcnow() - _cache[key]["fetched_at"]
-    return age < timedelta(minutes=CACHE_TTL_MINUTES)
+    return age < timedelta(minutes=CACHE_TTL_MINUTES, seconds=-early)
 
 
 # ── FRED series we care about ─────────────────────────────────
@@ -147,14 +148,14 @@ async def _fallback_macro() -> Dict:
 FEAR_GREED_URL = "https://api.alternative.me/fng/"
 
 
-async def fetch_fear_greed(limit: int = 30) -> Dict:
+async def fetch_fear_greed(limit: int = 30, early: float = 0) -> Dict:
     """
     Fetch the Crypto Fear & Greed Index.
     Returns current value + 30-day history for charting.
     This API is free and requires no authentication.
     """
     cache_key = f"fear_greed_{limit}"
-    if _is_fresh(cache_key):
+    if _is_fresh(cache_key, early):
         return _cache[cache_key]["data"]
 
     try:
@@ -165,7 +166,7 @@ async def fetch_fear_greed(limit: int = 30) -> Dict:
 
         data_points = raw.get("data", [])
         if not data_points:
-            return _fear_greed_fallback()
+            raise ValueError("no values in the answer")
 
         current = data_points[0]
         value = int(current["value"])
@@ -195,6 +196,8 @@ async def fetch_fear_greed(limit: int = 30) -> Dict:
         return result
 
     except Exception as e:
+        if early:
+            raise   # nobody is waiting, so keep the saved value and try again later
         logger.warning(f"Fear & Greed fetch failed: {e}")
         return _fear_greed_fallback()
 
@@ -242,14 +245,15 @@ def _fear_greed_fallback() -> Dict:
 
 # ── Main public API ───────────────────────────────────────────
 
-async def get_macro_snapshot(fred_api_key: Optional[str] = None) -> Dict:
+async def get_macro_snapshot(fred_api_key: Optional[str] = None, early: float = 0) -> Dict:
     """
     Return a full macro snapshot: all FRED indicators + Fear & Greed.
     Cached for 1 hour.
     """
     cache_key = "macro_snapshot"
-    if _is_fresh(cache_key):
+    if _is_fresh(cache_key, early):
         return _cache[cache_key]["data"]
+    saved = _cache[cache_key]["data"] if _is_fresh(cache_key) else None
 
     # Fear & Greed runs in parallel with FRED calls
     fear_greed_task = asyncio.create_task(fetch_fear_greed(30))
@@ -291,6 +295,12 @@ async def get_macro_snapshot(fred_api_key: Optional[str] = None) -> Dict:
     macro_data["insights"] = _generate_macro_insights(live, fear_greed)
     macro_data["live_series"] = sorted(live)
     macro_data["updated_at"] = datetime.utcnow().isoformat()
+
+    if saved and (
+        len(saved["live_series"]) > len(live)
+        or (fear_greed.get("source") == "fallback" and saved["fear_greed"].get("source") != "fallback")
+    ):
+        raise RuntimeError("the early refresh found less live data than the saved copy")
 
     _cache[cache_key] = {"data": macro_data, "fetched_at": datetime.utcnow()}
     return macro_data
