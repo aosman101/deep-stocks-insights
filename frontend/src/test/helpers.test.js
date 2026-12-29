@@ -30,7 +30,7 @@ describe('searchSite', () => {
 
   it('lists only pages before anything is typed', () => expect(searchSite('', pages, assets).map((item) => item.to)).toEqual(['/', '/world']))
   it('puts an exact symbol first, with forecast and chart', () => {
-    expect(searchSite('btc', pages, assets).slice(0, 2).map((item) => item.to)).toEqual(['/predict?asset=BTC', '/graph-analysis?asset=BTC'])
+    expect(searchSite('btc', pages, assets).slice(0, 2).map((item) => item.to)).toEqual(['/markets?asset=BTC', '/markets?asset=BTC&view=chart'])
   })
   it('finds assets by name', () => expect(searchSite('tesla', pages, assets)[0].label).toBe('TSLA'))
   it('returns nothing for nonsense', () => expect(searchSite('zzzz', pages, assets)).toEqual([]))

@@ -113,6 +113,49 @@ def test_guides_are_complete():
     assert len(keys) == len(set(keys)) and {"shopify-brand", "dropshipping", "youtube"} <= set(keys)
     for item in [fact for guide in data["guides"] for fact in guide["facts"]] + data["warning_signs"]:
         assert item["url"].startswith("https://") and item["source"]
+    for guide in data["guides"]:
+        for strategy in guide.get("strategies", []):
+            assert strategy["title"] and strategy["text"], guide["key"]
+        tasks = [task for stage in guide.get("plan", []) for task in stage["tasks"]]
+        assert len(tasks) == len(set(tasks)), guide["key"]   # ticks are saved by the task's wording
+        for number in guide.get("numbers", []):
+            assert number["name"] and number["aim"] and number["why"]
+            assert ("url" in number) == ("source" in number)
+        assert guide.get("pairs_with", {}).get("key", guide["key"]) in keys
+    for key in ("shopify-brand", "youtube"):
+        guide = next(guide for guide in data["guides"] if guide["key"] == key)
+        assert guide["strategies"] and guide["plan"] and guide["numbers"]
+
+
+def _report(title, hours_old=1, source="BBC News"):
+    return {
+        "title": title, "url": f"https://example.com/{abs(hash(title))}", "source": source,
+        "published_at": (NEWS_NOW - timedelta(hours=hours_old)).isoformat(),
+        "topics": [name for name, (pattern, _) in geo.TOPICS.items() if re.search(pattern, title, re.IGNORECASE)],
+    }
+
+
+def test_top_stories_group_rank_and_drop():
+    stories = geo.top_stories([
+        _report("Oil jumps as Iran closes the Strait of Hormuz"),
+        _report("Iran missile attack hits tanker", source="Al Jazeera"),
+        _report("Tehran residents describe a tense night", 2),
+        _report("Pope welcomes puppy to the Vatican"),
+        _report("Village protests over new road", 40),
+        _report("Russia attacks Ukraine power grid", 100),
+        _report("Central bank warns of recession"),
+    ], now=NEWS_NOW)
+    assert [story["place"] for story in stories] == ["Iran and the Gulf", None]   # puppy, road and old news are out
+    gulf = stories[0]
+    assert gulf["reports"] == 3 and len(gulf["more"]) == 2 and gulf["sources"] == ["Al Jazeera", "BBC News"]
+    assert "OIL" in gulf["markets_to_watch"] and gulf["why"]
+    assert stories[1]["topic"] == "Economy"
+
+
+def test_top_stories_stay_short_and_cover_empty_days():
+    titles = [f"Tariffs on product{chr(97 + n) * 5} exports" for n in range(20)]
+    assert len(geo.top_stories([_report(title) for title in titles], now=NEWS_NOW)) == geo.MAX_STORIES
+    assert geo.top_stories([], now=NEWS_NOW) == []
 
 
 def test_feed_parsing_is_strict():

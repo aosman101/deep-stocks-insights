@@ -1,17 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
-import { AlertTriangle, Calculator, ExternalLink } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Calculator, ExternalLink } from 'lucide-react'
 import { businessApi } from '../services/api'
 import AnimatedNumber from '../components/motion/AnimatedNumber'
 import Meter from '../components/motion/Meter'
 import { Reveal } from '../components/motion/Reveal'
+import LaunchPlan from '../components/ui/LaunchPlan'
 import PageHeader from '../components/ui/PageHeader'
 import SegmentedControl from '../components/ui/SegmentedControl'
 import SliderField from '../components/ui/SliderField'
 import { PageSkeleton } from '../components/ui/Skeleton'
 import { followPointer } from '../lib/spotlight'
 import { EASE, SPRING } from '../lib/motion'
+import { showLatest } from '../lib/showLatest'
 
 // Fields: [name, label, starting value, end of the slider, slider step]
 const CALCULATORS = {
@@ -205,14 +207,108 @@ function SourcedFacts({ items }) {
   )
 }
 
+function Strategies({ items }) {
+  return (
+    <ol className="grid gap-x-10 gap-y-6 md:grid-cols-2">
+      {items.map((item, i) => (
+        <li key={item.title} className="grid grid-cols-[1.75rem_1fr] gap-x-2">
+          <span className="font-mono text-sm leading-6 text-ember-400" aria-hidden="true">{i + 1}</span>
+          <div>
+            <h3 className="font-semibold text-white">{item.title}</h3>
+            <p className="mt-1 text-sm leading-relaxed text-gray-300">{item.text}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+function Numbers({ items }) {
+  return (
+    <div>
+      <h3 className="mb-1 text-sm font-semibold text-white">Numbers to watch</h3>
+      <dl className="divide-y divide-surface-border/60">
+        {items.map((item) => (
+          <div key={item.name} className="grid gap-x-6 gap-y-1 py-3 text-sm md:grid-cols-[13rem_15rem_1fr]">
+            <dt className="font-medium text-white">{item.name}</dt>
+            <dd className="text-ember-300">{item.aim}</dd>
+            <dd className="text-gray-300">
+              {item.why}{' '}
+              {item.url && (
+                <a href={item.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-accent-blue hover:underline">
+                  {item.source}<ExternalLink className="h-3 w-3" />
+                </a>
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
+}
+
+/** One guide, split into tabs. Only the tabs this guide has content for are shown. */
+function Guide({ guide, partner, onOpen }) {
+  const [wanted, setTab] = useState('overview')
+  const tabs = [
+    { value: 'overview', label: 'Overview' },
+    guide.strategies && { value: 'strategies', label: 'What works' },
+    guide.plan && { value: 'plan', label: 'Launch plan' },
+    (guide.numbers || guide.facts.length > 0) && { value: 'numbers', label: 'Numbers and rules' },
+  ].filter(Boolean)
+  const tab = tabs.some((item) => item.value === wanted) ? wanted : 'overview'
+
+  return (
+    <>
+      <div>
+        <h2 className="font-display text-3xl font-semibold text-white">{guide.name}</h2>
+        <p className="mt-1 text-sm text-gray-300">{guide.summary}</p>
+      </div>
+      <SegmentedControl label={`${guide.name} guide`} options={tabs} value={tab} onChange={setTab} />
+      <div key={tab} className="animate-rise">
+        {tab === 'overview' && (
+          <div className="space-y-6">
+            <p className="text-sm text-gray-400">Suits: {guide.good_for}<br />Effort: {guide.effort}</p>
+            <div className="grid gap-6 md:grid-cols-2">
+              <List title="First steps" items={guide.first_steps} ordered />
+              <List title="What can go wrong" items={guide.risks} />
+            </div>
+            {partner && (
+              <button type="button" onClick={() => onOpen(guide.pairs_with.key)} className="panel group flex w-full items-center justify-between gap-4 px-4 py-3 text-left text-sm transition-colors hover:border-surface-ring">
+                <span className="text-gray-300"><span className="font-semibold text-white">Works well with {partner.name}.</span> {guide.pairs_with.text}</span>
+                <ArrowRight className="h-4 w-4 shrink-0 text-ember-400 transition-transform group-hover:translate-x-1" />
+              </button>
+            )}
+          </div>
+        )}
+        {tab === 'strategies' && <Strategies items={guide.strategies} />}
+        {tab === 'plan' && <LaunchPlan guide={guide.key} plan={guide.plan} />}
+        {tab === 'numbers' && (
+          <div className="space-y-8">
+            {guide.numbers && <Numbers items={guide.numbers} />}
+            {guide.facts.length > 0 && (
+              <div>
+                <h3 className="mb-2 text-sm font-semibold text-white">Current rules and figures</h3>
+                <SourcedFacts items={guide.facts} />
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </>
+  )
+}
+
 export default function OnlineIncomePage() {
+  const guideRef = useRef(null)
   const [params, setParams] = useSearchParams()
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [group, setGroup] = useState('all')
 
-  useEffect(() => {
-    businessApi.getGuides().then(
+  useLayoutEffect(() => {
+    showLatest(
+      businessApi.getGuides(),
       (res) => setData(res.data),
       () => setError('The guides could not be loaded. Refresh the page to try again.'),
     )
@@ -222,6 +318,10 @@ export default function OnlineIncomePage() {
   if (!data) return <PageSkeleton />
 
   const selected = data.guides.find((guide) => guide.key === params.get('idea')) ?? data.guides[0]
+  const openGuide = (key) => {
+    setParams({ idea: key }, { replace: true })
+    guideRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }
   const groups = [...new Set(data.guides.map((guide) => guide.group))]
   const guides = data.guides.filter((guide) => group === 'all' || guide.group === group)
 
@@ -229,7 +329,7 @@ export default function OnlineIncomePage() {
     <div className="mx-auto max-w-6xl space-y-6">
       <PageHeader
         title="Earn online"
-        description="Realistic ways to earn, what can go wrong, and calculators to check whether the numbers work."
+        description="Step-by-step guides to earning online: what works, what can go wrong, and calculators to check the numbers."
       />
 
       <SegmentedControl
@@ -248,7 +348,7 @@ export default function OnlineIncomePage() {
                 type="button"
                 aria-pressed={active}
                 onPointerMove={followPointer}
-                onClick={() => setParams({ idea: guide.key }, { replace: true })}
+                onClick={() => openGuide(guide.key)}
                 className="spotlight relative flex flex-col items-start rounded-xl border border-surface-border bg-surface-card/80 p-5 text-left transition-colors hover:border-surface-ring"
               >
                 {active && <motion.span layoutId="guide-active" transition={SPRING} className="pointer-events-none absolute -inset-px rounded-xl border border-ember-500 bg-ember-500/5" />}
@@ -261,30 +361,21 @@ export default function OnlineIncomePage() {
         </AnimatePresence>
       </motion.div>
 
+      <div ref={guideRef} className="scroll-mt-24">
       <AnimatePresence mode="wait" initial={false}>
       <motion.div
         key={selected.key} className="card space-y-5"
         initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }}
         transition={{ duration: 0.2, ease: EASE }}
       >
-        <div>
-          <h2 className="font-display text-3xl font-semibold text-white">{selected.name}</h2>
-          <p className="mt-1 text-sm text-gray-300">{selected.summary}</p>
-          <p className="mt-2 text-sm text-gray-400">Suits: {selected.good_for}</p>
-          <p className="mt-1 text-sm text-gray-400">Effort: {selected.effort}</p>
-        </div>
-        <div className="grid gap-6 md:grid-cols-2">
-          <List title="First steps" items={selected.first_steps} ordered />
-          <List title="What can go wrong" items={selected.risks} />
-        </div>
-        {selected.facts.length > 0 && (
-          <div>
-            <h3 className="mb-2 text-sm font-semibold text-white">Current rules and figures</h3>
-            <SourcedFacts items={selected.facts} />
-          </div>
-        )}
+        <Guide
+          guide={selected}
+          partner={data.guides.find((guide) => guide.key === selected.pairs_with?.key)}
+          onOpen={openGuide}
+        />
       </motion.div>
       </AnimatePresence>
+      </div>
 
       <CalculatorPanel key={selected.calculator ?? 'service'} kind={selected.calculator ?? 'service'} />
 

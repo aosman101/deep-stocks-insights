@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react'
+import { useState, useLayoutEffect } from 'react'
+import { showLatest } from '../../lib/showLatest'
 import { finnhubApi } from '../../services/api'
 import { Newspaper, ExternalLink, Clock } from 'lucide-react'
 import { Stagger, StaggerItem } from '../motion/Reveal'
@@ -60,17 +61,18 @@ export default function NewsFeed({ category = 'general', maxItems = 8 }) {
   const [error, setError] = useState('')
   const [activeCategory, setActiveCategory] = useState(category)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     let current = true
     setLoading(true)
     setError('')
-    finnhubApi.marketNews(activeCategory)
-      .then(r => {
+    showLatest(
+      finnhubApi.marketNews(activeCategory),
+      r => {
         if (!current) return
-        const articles = Array.isArray(r.data) ? r.data.slice(0, maxItems) : []
-        setNews(articles)
-      })
-      .catch(e => {
+        setNews(Array.isArray(r.data) ? r.data.slice(0, maxItems) : [])
+        setLoading(false)
+      },
+      e => {
         if (!current) return
         const detail = e.response?.data?.detail ?? ''
         if (e.response?.status === 503 || detail.includes('not configured')) {
@@ -78,8 +80,8 @@ export default function NewsFeed({ category = 'general', maxItems = 8 }) {
         } else {
           setError('Failed to load news')
         }
-      })
-      .finally(() => { if (current) setLoading(false) })
+      },
+    ).finally(() => { if (current) setLoading(false) })
     return () => { current = false }
   }, [activeCategory, maxItems])
 

@@ -41,10 +41,10 @@ export default {
         bear: '#f87171',
       },
       fontFamily: {
-        display: ['"Instrument Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        sans: ['"Instrument Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        display: ['"Instrument Sans Variable"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        sans: ['"Instrument Sans Variable"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
         // Tabular monospace for price data
-        mono: ['"JetBrains Mono"', '"Fira Code"', 'ui-monospace', 'monospace'],
+        mono: ['"JetBrains Mono Variable"', '"Fira Code"', 'ui-monospace', 'monospace'],
       },
       letterSpacing: {
         tightest: '-0.03em',

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useLayoutEffect, useMemo, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { scannerApi } from '../services/api'
 import { errorText } from '../lib/errorText'
@@ -314,20 +314,21 @@ export default function AIInsightsPage() {
   const runScan = async () => {
     const scan = ++latestScan.current   // answers for a filter already left must not show
     setPointed(null)
-    setLoading(true)
     setError('')
-    setResult(null)
+    const request = scannerApi.run(assetType, 40)
+    setLoading(true)
+    setResult(request.last?.data ?? null)   // the last scan stays up while a new one runs
     try {
-      const res = await scannerApi.run(assetType, 40)
+      const res = await request
       if (scan === latestScan.current) setResult(res.data)
     } catch (e) {
-      if (scan === latestScan.current) setError(errorText(e, 'Scanner failed. Try again.'))
+      if (scan === latestScan.current && !request.last) setError(errorText(e, 'Scanner failed. Try again.'))
     } finally {
       if (scan === latestScan.current) setLoading(false)
     }
   }
 
-  useEffect(() => { runScan() }, [assetType])
+  useLayoutEffect(() => { runScan() }, [assetType])
 
   const toggleExpand = (sym) => setExpanded(e => ({ ...e, [sym]: !e[sym] }))
 
@@ -365,7 +366,7 @@ export default function AIInsightsPage() {
           </button>
       </PageHeader>
 
-      {loading && (
+      {loading && !result && (
         <div className="card space-y-6 py-10" role="status" aria-label="Scanning">
           <div className="flex flex-col items-center gap-3 text-center">
             <LoadingSpinner size="lg" />
@@ -380,7 +381,7 @@ export default function AIInsightsPage() {
 
       {error && <div className="card text-center py-10 text-red-400 text-sm">{error}</div>}
 
-      {!loading && result && (
+      {result && (
         <>
           {/* ─── Summary Stats + Sentiment ─── */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">

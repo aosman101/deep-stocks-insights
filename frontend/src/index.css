@@ -321,14 +321,14 @@
 
 .recharts-cartesian-grid-horizontal line,
 .recharts-cartesian-grid-vertical line { stroke: #26304f; stroke-dasharray: 2 4; }
-.recharts-text { fill: #a0a9c8 !important; font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+.recharts-text { fill: #a0a9c8 !important; font-family: 'JetBrains Mono Variable', monospace; font-size: 11px; }
 .recharts-tooltip-wrapper { outline: none !important; }
 .recharts-default-tooltip {
   background: rgba(20, 26, 46, 0.96) !important;
   border: 1px solid #3b4873 !important;
   border-radius: 8px !important;
   color: #e8ebf7 !important;
-  font-family: 'JetBrains Mono', monospace !important;
+  font-family: 'JetBrains Mono Variable', monospace !important;
   font-size: 11px !important;
   box-shadow: 0 20px 50px -18px rgba(0, 0, 0, 0.8) !important;
   backdrop-filter: blur(8px);

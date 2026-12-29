@@ -59,7 +59,7 @@ describe('CommandPalette', () => {
     render(
       <MemoryRouter>
         <CommandPalette open onClose={onClose} />
-        <Routes><Route path="/predict" element={<p>Forecast page</p>} /><Route path="*" element={null} /></Routes>
+        <Routes><Route path="/markets" element={<p>Forecast page</p>} /><Route path="*" element={null} /></Routes>
       </MemoryRouter>,
     )
     await userEvent.type(screen.getByRole('combobox'), 'tsla')

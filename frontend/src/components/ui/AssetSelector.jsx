@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { showLatest } from '../../lib/showLatest'
 import { AnimatePresence, motion } from 'motion/react'
 import { Search, ChevronDown, X } from 'lucide-react'
 import { EASE } from '../../lib/motion'
@@ -29,15 +30,15 @@ export default function AssetSelector({ value, onChange, assetType = 'all', allo
   // Load full asset list from API
   useEffect(() => {
     setLoading(true)
-    scannerApi.getAssets()
-      .then(r => {
-        const crypto = r.data.crypto ?? []
-        const stocks = r.data.stocks ?? []
-        const all    = [...crypto, ...stocks]
+    showLatest(
+      scannerApi.getAssets(),
+      (r) => {
+        const all = [...(r.data.crypto ?? []), ...(r.data.stocks ?? [])]
         setAssets(all.length ? all : FEATURED)
-      })
-      .catch(() => setAssets(FEATURED))
-      .finally(() => setLoading(false))
+        setLoading(false)
+      },
+      () => setAssets(FEATURED),
+    ).finally(() => setLoading(false))
   }, [])
 
   // Close on outside click
