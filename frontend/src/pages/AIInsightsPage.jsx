@@ -1,27 +1,34 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { scannerApi, marketApi } from '../services/api'
 import SignalBadge from '../components/ui/SignalBadge'
 import LoadingSpinner from '../components/ui/LoadingSpinner'
+import DivergingBar from '../components/ui/DivergingBar'
+import PageHeader from '../components/ui/PageHeader'
+import SegmentedControl from '../components/ui/SegmentedControl'
+import { Skeleton } from '../components/ui/Skeleton'
+import AnimatedNumber from '../components/motion/AnimatedNumber'
+import Expandable from '../components/motion/Expandable'
+import { Reveal, Stagger, StaggerItem } from '../components/motion/Reveal'
+import { AnimatePresence, motion } from 'motion/react'
+import { EASE, SPRING } from '../lib/motion'
 import {
-  Sparkles, RefreshCw, TrendingUp, TrendingDown, Minus, Filter,
-  ChevronDown, ChevronUp, BarChart2, Activity, Gauge, Target,
-  ArrowUpRight, ArrowDownRight, Zap, Shield, Eye, Grid3X3,
-  List, Info,
+  Sparkles, RefreshCw, TrendingUp, TrendingDown, Minus,
+  ChevronDown, BarChart2, Activity, Gauge, Target,
+  ArrowUpRight, ArrowDownRight, Zap, Grid3X3, Info, Search,
 } from 'lucide-react'
+
+const ASSET_TYPES = [{ value: 'all', label: 'All' }, { value: 'crypto', label: 'Crypto' }, { value: 'stocks', label: 'Stocks' }]
+const SORTS = [{ value: 'score', label: 'Score' }, { value: 'change', label: 'Change' }, { value: 'name', label: 'Name' }]
+const MAX_LISTED = 60
 
 // ─── Score bar ─────────────────────────────────────────────────
 function ScoreBar({ score }) {
-  const pct = ((score + 1) / 2) * 100
-  const color = score > 0.25 ? '#22c55e' : score < -0.25 ? '#ef4444' : '#eab308'
+  const tone = score > 0.25 ? 'text-bull' : score < -0.25 ? 'text-bear' : 'text-parchment-dim'
   return (
     <div className="flex items-center gap-2">
-      <div className="flex-1 bg-surface rounded-full h-1.5 overflow-hidden">
-        <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: color }} />
-      </div>
-      <span className="text-xs font-mono w-12 text-right" style={{ color }}>
-        {score >= 0 ? '+' : ''}{score.toFixed(3)}
-      </span>
+      <DivergingBar score={score} className="h-1.5 flex-1" />
+      <span className={`w-14 text-right font-mono text-xs ${tone}`}>{score >= 0 ? '+' : ''}{score.toFixed(3)}</span>
     </div>
   )
 }
@@ -39,10 +46,14 @@ function SentimentGauge({ buyCount, sellCount, holdCount, bias }) {
         <Gauge className="w-4 h-4 text-accent-blue" />
         Market Sentiment
       </h2>
-      <div className="flex items-center gap-1 h-6 rounded-full overflow-hidden mb-3">
-        {buyPct > 0 && <div className="h-full bg-green-500 transition-all" style={{ width: `${buyPct}%` }} />}
-        {holdPct > 0 && <div className="h-full bg-yellow-500 transition-all" style={{ width: `${holdPct}%` }} />}
-        {sellPct > 0 && <div className="h-full bg-red-500 transition-all" style={{ width: `${sellPct}%` }} />}
+      <div className="mb-3 flex h-6 gap-0.5" aria-hidden="true">
+        {[['bg-green-500', buyPct], ['bg-yellow-500', holdPct], ['bg-red-500', sellPct]].filter(([, share]) => share > 0).map(([tone, share], index) => (
+          <motion.div
+            key={tone} className={`h-full ${tone}`}
+            initial={{ width: 0 }} animate={{ width: `${share}%` }}
+            transition={{ duration: 0.8, ease: EASE, delay: index * 0.12 }}
+          />
+        ))}
       </div>
       <div className="flex items-center justify-between text-xs">
         <span className="text-green-400 font-medium">{buyCount} Buy ({buyPct.toFixed(0)}%)</span>
@@ -69,8 +80,9 @@ function MoverCard({ r, rank, type }) {
 
   return (
     <button
-      onClick={() => navigate(`/predict?asset=${r.symbol}&model=xgboost`)}
-      className={`rounded-xl border p-4 text-left transition-colors hover:border-accent-blue/40 ${bg}`}
+      onClick={() => navigate(`/predict?asset=${r.symbol}`)}
+      type="button"
+      className={`h-full w-full border p-4 text-left transition-all duration-300 hover:-translate-y-1 hover:border-ember-500/50 ${bg}`}
     >
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-2">
@@ -92,7 +104,7 @@ function MoverCard({ r, rank, type }) {
 }
 
 // ─── Heatmap grid cell ─────────────────────────────────────────
-function HeatmapCell({ r, onClick }) {
+function HeatmapCell({ r, onClick, dimmed, onPoint }) {
   const score = r.score ?? 0
   const intensity = Math.min(Math.abs(score) * 2, 1)
   const bg = score > 0.15
@@ -108,8 +120,12 @@ function HeatmapCell({ r, onClick }) {
 
   return (
     <button
+      type="button"
       onClick={onClick}
-      className="rounded-lg p-3 text-center transition-all hover:scale-105 border"
+      onMouseEnter={() => onPoint(r)}
+      onFocus={() => onPoint(r)}
+      aria-label={`${r.symbol}, ${r.name}: score ${score.toFixed(2)}. Open forecast`}
+      className={`relative w-full border p-3 text-center transition-all duration-200 hover:z-10 hover:scale-110 hover:shadow-ember-glow focus-visible:z-10 focus-visible:scale-110 ${dimmed ? 'opacity-20' : ''}`}
       style={{ background: bg, borderColor: border }}
     >
       <p className="font-mono font-bold text-white text-xs">{r.symbol}</p>
@@ -129,14 +145,16 @@ function AssetRow({ r, expanded, onToggle }) {
   return (
     <div className="border-b border-surface-border/50 last:border-0">
       <button
+        type="button"
+        aria-expanded={expanded}
         onClick={onToggle}
         className="w-full flex items-center gap-3 px-4 py-3 hover:bg-surface-hover transition-colors text-left"
       >
-        <div className="w-16 flex-shrink-0">
+        <div className="w-16 flex-1 sm:flex-none">
           <span className="font-mono font-bold text-white text-sm">{r.symbol}</span>
           <p className="text-xs text-gray-500 truncate">{r.name}</p>
         </div>
-        <div className="flex-1 min-w-0">
+        <div className="hidden flex-1 min-w-0 sm:block">
           <ScoreBar score={r.score} />
         </div>
         <div className="flex items-center gap-3 flex-shrink-0">
@@ -147,12 +165,12 @@ function AssetRow({ r, expanded, onToggle }) {
             </p>
           </div>
           <SignalBadge signal={r.signal} size="sm" />
-          {expanded ? <ChevronUp className="w-4 h-4 text-gray-400" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}
+          <ChevronDown className={`h-4 w-4 text-gray-400 transition-transform duration-300 ${expanded ? 'rotate-180' : ''}`} />
         </div>
       </button>
 
-      {expanded && (
-        <div className="px-4 pb-4 space-y-3">
+      <Expandable open={expanded}>
+        <div className="px-4 pb-4 pt-1 space-y-3">
           {/* Insight text */}
           <p className="text-sm text-gray-300 leading-relaxed bg-surface-hover rounded-lg px-3 py-2">
             {r.insight}
@@ -244,7 +262,7 @@ function AssetRow({ r, expanded, onToggle }) {
           {/* Action buttons */}
           <div className="flex items-center gap-2 pt-1">
             <button
-              onClick={() => navigate(`/predict?asset=${r.symbol}&model=xgboost`)}
+              onClick={() => navigate(`/predict?asset=${r.symbol}`)}
               className="btn-primary text-xs py-1.5"
             >
               <Target className="w-3.5 h-3.5" /> Predict
@@ -257,31 +275,20 @@ function AssetRow({ r, expanded, onToggle }) {
             </button>
           </div>
         </div>
-      )}
+      </Expandable>
     </div>
   )
 }
 
 // ─── Sector breakdown bar ──────────────────────────────────────
-function SectorBar({ name, data }) {
-  const color = data.avg_score > 0.15 ? '#22c55e' : data.avg_score < -0.15 ? '#ef4444' : '#eab308'
+function SectorBar({ name, data, widest, delay }) {
+  const tone = data.avg_score > 0.15 ? 'text-bull' : data.avg_score < -0.15 ? 'text-bear' : 'text-parchment-dim'
   return (
-    <div className="flex items-center gap-3">
-      <span className="text-xs text-gray-400 w-24 truncate capitalize">{name}</span>
-      <div className="flex-1 bg-surface rounded-full h-2.5 overflow-hidden">
-        <div
-          className="h-full rounded-full transition-all"
-          style={{
-            width: `${Math.min(Math.abs(data.avg_score) * 100 + 20, 100)}%`,
-            background: color,
-            opacity: 0.7,
-          }}
-        />
-      </div>
-      <span className="text-xs font-mono w-14 text-right" style={{ color }}>
-        {data.avg_score >= 0 ? '+' : ''}{data.avg_score.toFixed(3)}
-      </span>
-      <span className="text-xs text-gray-600 w-8 text-right">({data.count})</span>
+    <div className="group flex items-center gap-3">
+      <span className="w-24 truncate text-xs capitalize text-parchment-muted transition-colors group-hover:text-parchment">{name}</span>
+      <DivergingBar score={data.avg_score} range={widest} className="h-2.5 flex-1" delay={delay} />
+      <span className={`w-14 text-right font-mono text-xs ${tone}`}>{data.avg_score >= 0 ? '+' : ''}{data.avg_score.toFixed(3)}</span>
+      <span className="w-8 text-right text-xs text-parchment-faint">({data.count})</span>
     </div>
   )
 }
@@ -294,21 +301,26 @@ export default function AIInsightsPage() {
   const [error, setError] = useState('')
   const [assetType, setAssetType] = useState('all')
   const [tab, setTab] = useState('buy')
-  const [viewMode, setViewMode] = useState('list') // list | heatmap
+  const [query, setQuery] = useState('')
+  const [pointed, setPointed] = useState(null)   // the heatmap square under the cursor
   const [expanded, setExpanded] = useState({})
   const [sortBy, setSortBy] = useState('score') // score | change | name
 
+  const latestScan = useRef(0)
+
   const runScan = async () => {
+    const scan = ++latestScan.current   // answers for a filter already left must not show
+    setPointed(null)
     setLoading(true)
     setError('')
     setResult(null)
     try {
       const res = await scannerApi.run(assetType, 40)
-      setResult(res.data)
+      if (scan === latestScan.current) setResult(res.data)
     } catch (e) {
-      setError(e.response?.data?.detail ?? 'Scanner failed. Try again.')
+      if (scan === latestScan.current) setError(e.response?.data?.detail ?? 'Scanner failed. Try again.')
     } finally {
-      setLoading(false)
+      if (scan === latestScan.current) setLoading(false)
     }
   }
 
@@ -316,18 +328,15 @@ export default function AIInsightsPage() {
 
   const toggleExpand = (sym) => setExpanded(e => ({ ...e, [sym]: !e[sym] }))
 
-  // Sorted results for tabs
-  const sortFn = (a, b) => {
-    if (sortBy === 'change') return Math.abs(b.predicted_change_pct ?? 0) - Math.abs(a.predicted_change_pct ?? 0)
-    if (sortBy === 'name') return a.symbol.localeCompare(b.symbol)
-    return b.score - a.score
-  }
-
-  const tabData = {
-    buy: (result?.buy_signals ?? []).sort(sortFn),
-    hold: (result?.hold_signals ?? []).sort(sortFn),
-    sell: (result?.sell_signals ?? []).sort(sortFn),
-  }
+  const matches = (r) => `${r.symbol} ${r.name ?? ''}`.toLowerCase().includes(query.trim().toLowerCase())
+  const listed = useMemo(() => {
+    const rows = { buy: result?.buy_signals, hold: result?.hold_signals, sell: result?.sell_signals }[tab] ?? []
+    return rows.filter(matches).sort((a, b) => {
+      if (sortBy === 'change') return Math.abs(b.predicted_change_pct ?? 0) - Math.abs(a.predicted_change_pct ?? 0)
+      if (sortBy === 'name') return a.symbol.localeCompare(b.symbol)
+      return tab === 'sell' ? a.score - b.score : b.score - a.score   // strongest first
+    }).slice(0, MAX_LISTED)
+  }, [result, tab, sortBy, query])
 
   // Top gainers and losers
   const allResults = result?.all_results ?? []
@@ -336,48 +345,32 @@ export default function AIInsightsPage() {
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-white flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-yellow-400" />
-            AI Insights Scanner
-          </h1>
-          <p className="text-gray-400 text-sm mt-0.5">
-            LightGBM + indicator composite scoring across {result?.total_scanned ?? 'all'} assets
-          </p>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          {/* Asset type filter */}
-          <div className="flex items-center gap-1 bg-surface-hover border border-surface-border rounded-lg px-1 py-1">
-            {['all', 'crypto', 'stocks'].map(t => (
-              <button
-                key={t}
-                onClick={() => setAssetType(t)}
-                className={`px-3 py-1 rounded text-xs font-medium capitalize transition-colors ${
-                  assetType === t ? 'bg-accent-blue text-white' : 'text-gray-400 hover:text-white'
-                }`}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
+      <PageHeader
+        eyebrow="Scanner" icon={Sparkles} title="AI" accent="insights"
+        description={`LightGBM and indicator scores across ${result?.total_scanned ?? 'all'} assets. These are experimental signals, not proven calls.`}
+      >
+          <SegmentedControl label="Assets to scan" options={ASSET_TYPES} value={assetType} onChange={setAssetType} />
           <button
             onClick={runScan}
             disabled={loading}
-            className="flex items-center gap-2 px-4 py-2 bg-surface-hover border border-surface-border rounded-lg text-sm text-white hover:border-accent-blue/50 transition-colors disabled:opacity-50"
+            type="button"
+            className="btn-ghost"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             Re-scan
           </button>
-        </div>
-      </div>
+      </PageHeader>
 
       {loading && (
-        <div className="card flex flex-col items-center justify-center py-16 gap-3">
-          <LoadingSpinner size="lg" />
-          <p className="text-gray-400 text-sm">Scanning {assetType === 'all' ? 'all' : assetType} assets...</p>
-          <p className="text-gray-600 text-xs">Fetching prices, computing indicators, running LightGBM models</p>
+        <div className="card space-y-6 py-10" role="status" aria-label="Scanning">
+          <div className="flex flex-col items-center gap-3 text-center">
+            <LoadingSpinner size="lg" />
+            <p className="text-sm text-parchment">Scanning {assetType === 'all' ? 'all' : assetType} assets</p>
+            <p className="text-xs text-parchment-muted">Fetching prices, working out indicators and running the models. The first scan can take a minute.</p>
+          </div>
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10">
+            {Array.from({ length: 30 }, (_, index) => <Skeleton key={index} className="h-14" />)}
+          </div>
         </div>
       )}
 
@@ -396,36 +389,36 @@ export default function AIInsightsPage() {
             />
 
             {/* Stat cards */}
-            <div className="lg:col-span-2 grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="card flex items-center gap-3">
+            <Stagger className="lg:col-span-2 grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <StaggerItem className="card flex items-center gap-3">
                 <Sparkles className="w-5 h-5 text-white flex-shrink-0" />
                 <div>
                   <p className="text-xs text-gray-400">Scanned</p>
-                  <p className="text-xl font-bold text-white">{result.total_scanned}</p>
+                  <p className="text-xl font-bold text-white"><AnimatedNumber value={result.total_scanned} from={0} /></p>
                 </div>
-              </div>
-              <div className="card flex items-center gap-3">
+              </StaggerItem>
+              <StaggerItem className="card flex items-center gap-3">
                 <TrendingUp className="w-5 h-5 text-green-400 flex-shrink-0" />
                 <div>
                   <p className="text-xs text-gray-400">Buy Signals</p>
-                  <p className="text-xl font-bold text-green-400">{result.summary.buy_count}</p>
+                  <p className="text-xl font-bold text-green-400"><AnimatedNumber value={result.summary.buy_count} from={0} /></p>
                 </div>
-              </div>
-              <div className="card flex items-center gap-3">
+              </StaggerItem>
+              <StaggerItem className="card flex items-center gap-3">
                 <Minus className="w-5 h-5 text-yellow-400 flex-shrink-0" />
                 <div>
                   <p className="text-xs text-gray-400">Hold Signals</p>
-                  <p className="text-xl font-bold text-yellow-400">{result.summary.hold_count}</p>
+                  <p className="text-xl font-bold text-yellow-400"><AnimatedNumber value={result.summary.hold_count} from={0} /></p>
                 </div>
-              </div>
-              <div className="card flex items-center gap-3">
+              </StaggerItem>
+              <StaggerItem className="card flex items-center gap-3">
                 <TrendingDown className="w-5 h-5 text-red-400 flex-shrink-0" />
                 <div>
                   <p className="text-xs text-gray-400">Sell Signals</p>
-                  <p className="text-xl font-bold text-red-400">{result.summary.sell_count}</p>
+                  <p className="text-xl font-bold text-red-400"><AnimatedNumber value={result.summary.sell_count} from={0} /></p>
                 </div>
-              </div>
-            </div>
+              </StaggerItem>
+            </Stagger>
           </div>
 
           {/* ─── Top Movers ─── */}
@@ -438,11 +431,11 @@ export default function AIInsightsPage() {
                     <ArrowUpRight className="w-4 h-4 text-green-400" />
                     Biggest Predicted Gainers
                   </h2>
-                  <div className="grid grid-cols-2 gap-3">
+                  <Stagger className="grid grid-cols-2 gap-3">
                     {topGainers.map((r, i) => (
-                      <MoverCard key={r.symbol} r={r} rank={i + 1} type="gainer" />
+                      <StaggerItem key={r.symbol}><MoverCard r={r} rank={i + 1} type="gainer" /></StaggerItem>
                     ))}
-                  </div>
+                  </Stagger>
                 </div>
               )}
               {/* Top losers */}
@@ -452,19 +445,19 @@ export default function AIInsightsPage() {
                     <ArrowDownRight className="w-4 h-4 text-red-400" />
                     Biggest Predicted Decliners
                   </h2>
-                  <div className="grid grid-cols-2 gap-3">
+                  <Stagger className="grid grid-cols-2 gap-3">
                     {topLosers.map((r, i) => (
-                      <MoverCard key={r.symbol} r={r} rank={i + 1} type="loser" />
+                      <StaggerItem key={r.symbol}><MoverCard r={r} rank={i + 1} type="loser" /></StaggerItem>
                     ))}
-                  </div>
+                  </Stagger>
                 </div>
               )}
             </div>
           )}
 
           {/* ─── Market Heatmap ─── */}
-          <div className="card">
-            <div className="flex items-center justify-between mb-3">
+          <Reveal className="card">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-white flex items-center gap-2">
                 <Grid3X3 className="w-4 h-4 text-accent-blue" />
                 Market Heatmap
@@ -475,27 +468,32 @@ export default function AIInsightsPage() {
                 <span className="flex items-center gap-1"><span className="w-3 h-2 rounded-sm bg-red-500/40 inline-block" /> Bearish</span>
               </div>
             </div>
-            <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2">
+            <p className="mb-3 min-h-5 text-sm text-parchment-muted" aria-live="polite">
+              {pointed ? (
+                <>
+                  <span className="font-mono text-parchment">{pointed.symbol}</span> {pointed.name}: score {pointed.score?.toFixed(2)}, ${pointed.current_price?.toLocaleString('en-US', { maximumFractionDigits: 2 })}, model says {pointed.signal}. Click to open its forecast.
+                </>
+              ) : 'Point at a square for details.'}
+            </p>
+            <Stagger gap={0.012} className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2" onMouseLeave={() => setPointed(null)}>
               {allResults.map(r => (
-                <HeatmapCell
-                  key={r.symbol}
-                  r={r}
-                  onClick={() => navigate(`/predict?asset=${r.symbol}&model=xgboost`)}
-                />
+                <StaggerItem key={r.symbol}>
+                  <HeatmapCell r={r} dimmed={!matches(r)} onPoint={setPointed} onClick={() => navigate(`/predict?asset=${r.symbol}`)} />
+                </StaggerItem>
               ))}
-            </div>
-          </div>
+            </Stagger>
+          </Reveal>
 
           {/* ─── Top Opportunities (AI Insights) ─── */}
           {result.top_opportunities?.length > 0 && (
-            <div className="card">
+            <Reveal className="card">
               <h2 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
                 <Zap className="w-4 h-4 text-yellow-400" />
                 Top AI-Ranked Opportunities
               </h2>
-              <div className="space-y-3">
+              <Stagger className="space-y-3">
                 {result.top_opportunities.map((r, i) => (
-                  <div key={r.symbol} className="flex items-start gap-3 bg-surface-hover rounded-lg p-3">
+                  <StaggerItem key={r.symbol} className="panel-hover flex items-start gap-3 p-3">
                     <span className="text-xs text-gray-600 w-4 flex-shrink-0 mt-0.5 font-bold">#{i + 1}</span>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-1">
@@ -514,10 +512,10 @@ export default function AIInsightsPage() {
                         {r.predicted_change_pct >= 0 ? '+' : ''}{r.predicted_change_pct?.toFixed(2)}%
                       </p>
                     </div>
-                  </div>
+                  </StaggerItem>
                 ))}
-              </div>
-            </div>
+              </Stagger>
+            </Reveal>
           )}
 
           {/* ─── Sector Breakdown ─── */}
@@ -530,8 +528,11 @@ export default function AIInsightsPage() {
               <div className="space-y-2.5">
                 {Object.entries(result.sector_breakdown)
                   .sort(([, a], [, b]) => b.avg_score - a.avg_score)
-                  .map(([name, data]) => (
-                    <SectorBar key={name} name={name} data={data} />
+                  .map(([name, data], index, all) => (
+                    <SectorBar
+                      key={name} name={name} data={data} delay={index * 0.05}
+                      widest={Math.max(...all.map(([, sector]) => Math.abs(sector.avg_score)), 0.2)}
+                    />
                   ))}
               </div>
             </div>
@@ -539,55 +540,39 @@ export default function AIInsightsPage() {
 
           {/* ─── All Results (Tabbed List) ─── */}
           <div className="card p-0 overflow-hidden">
-            {/* Tab headers + controls */}
-            <div className="flex items-center justify-between border-b border-surface-border">
-              <div className="flex">
-                {[
-                  { id: 'buy', label: `Buy (${result.summary.buy_count})`, color: 'text-green-400' },
-                  { id: 'hold', label: `Hold (${result.summary.hold_count})`, color: 'text-yellow-400' },
-                  { id: 'sell', label: `Sell (${result.summary.sell_count})`, color: 'text-red-400' },
-                ].map(t => (
-                  <button
-                    key={t.id}
-                    onClick={() => setTab(t.id)}
-                    className={`px-4 py-3 text-sm font-medium transition-colors border-b-2 ${
-                      tab === t.id
-                        ? `border-accent-blue ${t.color}`
-                        : 'border-transparent text-gray-400 hover:text-white'
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-              <div className="flex items-center gap-2 pr-3">
-                <select
-                  value={sortBy}
-                  onChange={e => setSortBy(e.target.value)}
-                  className="bg-surface-hover border border-surface-border rounded text-xs text-gray-400 px-2 py-1 focus:outline-none"
-                >
-                  <option value="score">Sort: Score</option>
-                  <option value="change">Sort: Change %</option>
-                  <option value="name">Sort: Name</option>
-                </select>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 border-b border-surface-border">
+              <SegmentedControl
+                variant="underline" label="Signal" value={tab} onChange={setTab}
+                options={[
+                  { value: 'buy', label: `Buy (${result.summary.buy_count})`, tone: 'text-green-400' },
+                  { value: 'hold', label: `Hold (${result.summary.hold_count})`, tone: 'text-yellow-400' },
+                  { value: 'sell', label: `Sell (${result.summary.sell_count})`, tone: 'text-red-400' },
+                ]}
+              />
+              <div className="flex flex-wrap items-center gap-3 p-2">
+                <label className="relative">
+                  <span className="sr-only">Find an asset</span>
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-parchment-faint" />
+                  <input className="input w-40 py-1.5 pl-8 text-xs" placeholder="Find an asset" value={query} onChange={(event) => setQuery(event.target.value)} />
+                </label>
+                <SegmentedControl size="sm" label="Sort by" options={SORTS} value={sortBy} onChange={setSortBy} />
               </div>
             </div>
 
-            {/* Tab content */}
-            <div>
-              {tabData[tab].length === 0 ? (
-                <p className="text-center text-gray-500 text-sm py-8">No {tab} signals found</p>
-              ) : (
-                tabData[tab].map(r => (
-                  <AssetRow
-                    key={r.symbol}
-                    r={r}
-                    expanded={!!expanded[r.symbol]}
-                    onToggle={() => toggleExpand(r.symbol)}
-                  />
-                ))
-              )}
-            </div>
+            {listed.length === 0 && (
+              <p className="py-8 text-center text-sm text-parchment-muted">{query ? `Nothing here matches “${query}”.` : `No ${tab} signals found`}</p>
+            )}
+            <AnimatePresence initial={false} mode="popLayout">
+              {listed.map((r) => (
+                <motion.div
+                  key={r.symbol} layout="position"
+                  initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.1 } }}
+                  transition={SPRING}
+                >
+                  <AssetRow r={r} expanded={!!expanded[r.symbol]} onToggle={() => toggleExpand(r.symbol)} />
+                </motion.div>
+              ))}
+            </AnimatePresence>
           </div>
 
           {/* Disclaimer */}
