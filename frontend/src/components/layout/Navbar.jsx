@@ -55,7 +55,6 @@ function PriceTicker({ asset, label, quote }) {
 export default function Navbar({ onMenuToggle, onSearch }) {
   const { quotes, updatedAt: lastRefresh } = useQuotes(NAV_ASSETS)
 
-
   return (
     <header className="relative flex-shrink-0 border-b border-surface-border bg-surface-card/70 backdrop-blur-md">
       {/* Main nav row */}
@@ -86,11 +85,11 @@ export default function Navbar({ onMenuToggle, onSearch }) {
         <div className="flex items-center gap-5">
         <button
           type="button" onClick={onSearch} aria-label="Search pages and assets" aria-keyshortcuts="Control+K"
-          className="group flex items-center gap-2.5 border border-surface-border bg-surface-deep/50 px-3 py-1.5 text-xs text-parchment-muted transition-colors hover:border-ember-500/50 hover:text-parchment"
+          className="group flex items-center gap-2.5 rounded-lg border border-surface-border bg-surface-deep/50 px-3 py-1.5 text-xs text-parchment-muted transition-colors hover:border-ember-500/50 hover:text-parchment"
         >
           <Search className="h-3.5 w-3.5 transition-colors group-hover:text-ember-400" />
           <span className="hidden md:inline">Search</span>
-          <kbd className="hidden border border-surface-border px-1.5 text-[10px] text-parchment-faint md:inline">Ctrl K</kbd>
+          <kbd className="hidden rounded border border-surface-border px-1.5 text-[10px] text-parchment-faint md:inline">Ctrl K</kbd>
         </button>
         <div className="hidden lg:flex items-center gap-3 text-xs text-parchment-muted">
           <Clock className="w-3 h-3" />

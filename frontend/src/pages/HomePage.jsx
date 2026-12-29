@@ -15,6 +15,7 @@ import SegmentedControl from '../components/ui/SegmentedControl'
 import { Skeleton, SkeletonCard } from '../components/ui/Skeleton'
 import Ticker from '../components/ui/Ticker'
 import { useAuth } from '../context/AuthContext'
+import DawnScene from '../components/layout/DawnScene'
 import FearGreedGauge from '../components/ui/FearGreedGauge'
 import MacroCard from '../components/ui/MacroCard'
 import SignalBadge from '../components/ui/SignalBadge'
@@ -43,7 +44,7 @@ const TILE_TEXT = {
   '/predict': 'See how far a price could move over 1, 3 and 7 days, and size your risk around it.',
   '/graph-analysis': 'Explore up to 25 years of prices with indicators, overlays and correlations.',
   '/comparison': 'Check how often each model was right, compared with using no model at all.',
-  '/ai-insights': 'Scan 50 assets for ranked signals, sentiment and sector strength.',
+  '/ai-insights': 'Scan crypto, stocks and commodities for ranked signals and sector strength.',
   '/agent': 'Run paper-trading agents and review the reasoning behind every decision.',
   '/world': 'Follow global tension, world headlines and the markets to watch.',
   '/income': 'Compare Shopify, dropshipping, YouTube and more, with working calculators.',
@@ -64,7 +65,7 @@ function QuoteRow({ symbol, quote, loading, index, biggest }) {
 
   if (!quote) {
     return (
-      <div className={`${GRID} border-b border-surface-border py-3.5`}>
+      <div className={`${GRID} w-full border-b border-surface-border py-3.5`}>
         {number}
         <div className="font-mono text-[13px] text-parchment-muted">{symbol}</div>
         {loading
@@ -117,7 +118,8 @@ function DeskTile({ label, desc, icon: Icon, to, tint }) {
     <Link
       to={to}
       onPointerMove={followPointer}
-      className="group spotlight block h-full w-full overflow-hidden rounded-xl border border-surface-border bg-surface-card/40 p-6 text-left transition-all duration-300 hover:-translate-y-1 hover:border-ember-500/50 hover:bg-surface-card/80 hover:shadow-card-hover"
+      className="group spotlight block h-full w-full overflow-hidden rounded-xl border border-surface-border bg-surface-card/40 p-6 text-left transition-all duration-300 hover:-translate-y-1 hover:border-surface-ring hover:shadow-card-hover"
+      style={{ background: `linear-gradient(150deg, color-mix(in srgb, ${tint} 16%, #141a2e), #141a2e 65%)` }}
     >
       <span className="absolute left-0 top-0 h-px w-full origin-left scale-x-0 transition-transform duration-500 ease-out group-hover:scale-x-100" style={{ background: tint }} />
       <span className="mb-8 flex items-start justify-between">
@@ -125,7 +127,7 @@ function DeskTile({ label, desc, icon: Icon, to, tint }) {
         <ArrowUpRight className="h-3.5 w-3.5 text-parchment-faint transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-ember-500" />
       </span>
       <span className="mb-1.5 block font-display font-semibold text-xl leading-tight text-parchment">{label}</span>
-      <span className="block text-xs leading-relaxed text-parchment-muted">{desc}</span>
+      <span className="block text-[13px] leading-relaxed text-parchment-muted [text-wrap:pretty]">{desc}</span>
     </Link>
   )
 }
@@ -187,10 +189,12 @@ export default function HomePage() {
     <div className="max-w-7xl mx-auto">
 
       {/* ── Opening ── */}
-      <section className="relative pt-4 pb-8">
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto] gap-8 items-end">
-          <div>
-            <p className="mb-3 animate-fade-in text-sm text-parchment-muted">
+      <section className="pb-8">
+        <div className="relative grid grid-cols-1 items-end gap-8 overflow-hidden rounded-2xl border border-surface-ring/70 px-6 py-9 sm:px-9 sm:py-11 lg:grid-cols-[1fr_auto]">
+          <DawnScene banner />
+          <div aria-hidden="true" className="absolute inset-0 bg-surface/70 lg:bg-transparent lg:bg-gradient-to-r lg:from-surface lg:via-surface/75 lg:to-surface/5" />
+          <div className="relative">
+            <p className="mb-3 animate-fade-in text-sm text-parchment-dim">
               {greeting()}, <span className="font-medium text-parchment">{user?.username}</span>. It’s {today}.
             </p>
             <h1 className="headline animate-rise text-4xl leading-[1.05] tracking-tightest sm:text-5xl lg:text-6xl" style={{ animationDelay: '100ms' }}>
@@ -201,11 +205,11 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-2 animate-rise" style={{ animationDelay: '350ms' }}>
-            <button onClick={() => navigate('/agent')} className="btn-ghost">
+          <div className="relative flex flex-wrap gap-2 animate-rise" style={{ animationDelay: '350ms' }}>
+            <button onClick={() => navigate('/agent')} className="btn-ghost !bg-surface/80 backdrop-blur">
               <Bot className="w-3.5 h-3.5" /> Agent desk
             </button>
-            <button onClick={() => navigate('/graph-analysis')} className="btn-ghost">
+            <button onClick={() => navigate('/graph-analysis')} className="btn-ghost !bg-surface/80 backdrop-blur">
               <LineChart className="w-3.5 h-3.5" /> Charts
             </button>
             <button onClick={() => navigate('/ai-insights')} className="btn-primary">
@@ -214,8 +218,7 @@ export default function HomePage() {
           </div>
         </div>
 
-        <div aria-hidden="true" className="dawn-line mt-8 origin-left rounded-full" />
-        <dl className="mt-6 grid animate-rise grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-4" style={{ animationDelay: '450ms' }}>
+        <dl className="mt-8 grid animate-rise grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-4" style={{ animationDelay: '450ms' }}>
           {FACTS.map(([label, value, note]) => (
             <div key={label}>
               <dt className="eyebrow">{label}</dt>
@@ -242,7 +245,7 @@ export default function HomePage() {
         <div className="grid grid-cols-1 lg:grid-cols-[1.6fr_1fr] gap-6">
 
           {/* Live movers — editorial leaderboard */}
-          <div className="card overflow-hidden p-0">
+          <div className="card flex flex-col overflow-hidden p-0">
             <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-surface-border">
               <div>
                 <h3 className="font-display font-semibold text-xl text-parchment ">
@@ -260,9 +263,9 @@ export default function HomePage() {
               <div className="eyebrow w-20 text-right">Change</div>
             </div>
 
-            <div>
+            <div className="flex flex-1 flex-col">
               {symbols.map((sym, i) => (
-                <motion.div key={sym} layout="position" transition={SPRING}>
+                <motion.div key={sym} layout="position" transition={SPRING} className="flex flex-1">
                   <QuoteRow symbol={sym} quote={quotes[sym]} loading={quotesLoading} index={i} biggest={biggest} />
                 </motion.div>
               ))}
@@ -303,8 +306,8 @@ export default function HomePage() {
                 <div className="grid grid-cols-2 gap-px bg-surface-border">
                   {Object.entries(macroIndicators).slice(0, 6).map(([key, val]) => (
                     <div key={key} className="bg-surface-card px-3 py-2.5 transition-colors hover:bg-surface-hover">
-                      <p className="text-xs text-parchment-faint capitalize">
-                        {MACRO_LABELS[key] ?? key.replace(/_/g, ' ')}
+                      <p className="text-xs text-parchment-faint">
+                        {MACRO_LABELS[key] ?? key[0].toUpperCase() + key.slice(1).replace(/_/g, ' ')}
                       </p>
                       <p className="font-mono text-[15px] tabular-nums text-parchment mt-0.5">
                         {typeof val === 'number' ? <AnimatedNumber value={val} from={0} format={(number) => number.toFixed(2)} /> : val ?? '—'}

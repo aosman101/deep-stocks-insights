@@ -2,13 +2,13 @@ import { followPointer } from '../../lib/spotlight'
 import AnimatedNumber from '../motion/AnimatedNumber'
 
 const SERIES_META = {
-  fed_rate:     { label: 'Fed Rate',     unit: '%', desc: 'Federal Funds Rate', about: 'What banks pay to borrow overnight. Higher rates usually weigh on shares and crypto.' },
-  cpi_yoy:      { label: 'CPI (YoY)',    unit: '%', desc: 'Consumer Price Index', about: 'How much prices rose in a year. High inflation makes rate cuts less likely.' },
-  treasury_10y: { label: '10Y Treasury', unit: '%', desc: '10-Year Yield', about: 'What the US pays to borrow for ten years. Rising yields can pressure growth shares.' },
-  dxy:          { label: 'DXY',          unit: '',  desc: 'US Dollar Index', about: 'The dollar against other currencies. A strong dollar often weighs on gold and crypto.' },
-  gdp_growth:   { label: 'GDP Growth',   unit: '%', desc: 'Quarterly GDP Growth', about: 'How fast the US economy is growing.' },
-  unemployment: { label: 'Unemployment', unit: '%', desc: 'Unemployment Rate', about: 'The share of people looking for work. A quick rise can signal a slowdown.' },
-  vix:          { label: 'VIX',          unit: '',  desc: 'Volatility Index', about: 'How much movement traders expect in US shares. Above 30 is usually a nervous market.' },
+  fed_rate:     { label: 'US interest rate', unit: '%', desc: 'Federal funds rate', about: 'What banks pay to borrow overnight. Higher rates usually weigh on shares and crypto.' },
+  cpi_yoy:      { label: 'Inflation', unit: '%', desc: 'Consumer prices, yearly', about: 'How much prices rose in a year. High inflation makes rate cuts less likely.' },
+  treasury_10y: { label: '10-year Treasury', unit: '%', desc: 'US bond yield', about: 'What the US pays to borrow for ten years. Rising yields can pressure growth shares.' },
+  dxy:          { label: 'US dollar index', unit: '', desc: 'DXY', about: 'The dollar against other currencies. A strong dollar often weighs on gold and crypto.' },
+  gdp_growth:   { label: 'GDP growth', unit: '%', desc: 'Quarterly', about: 'How fast the US economy is growing.' },
+  unemployment: { label: 'Unemployment', unit: '%', desc: 'US workforce', about: 'The share of people looking for work. A quick rise can signal a slowdown.' },
+  vix:          { label: 'Market volatility', unit: '', desc: 'VIX', about: 'How much movement traders expect in US shares. Above 30 is usually a nervous market.' },
 }
 
 /** One economic figure. Pointing at it, or focusing it, explains what it means. */

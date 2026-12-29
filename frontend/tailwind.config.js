@@ -47,8 +47,8 @@ export default {
         mono: ['"JetBrains Mono"', '"Fira Code"', 'ui-monospace', 'monospace'],
       },
       letterSpacing: {
-        tightest: '-0.04em',
-        headline: '-0.03em',
+        tightest: '-0.03em',
+        headline: '-0.022em',
       },
       boxShadow: {
         'inset-border': 'inset 0 0 0 1px rgba(255, 255, 255, 0.04)',

@@ -35,7 +35,7 @@ const SNAPSHOT = ['BTC', 'GOLD', 'AAPL', 'TSLA', 'SPY', 'ETH']
 const TRADING_CONCEPTS = [
   {
     id: 'market-framework',
-    title: 'Market Framework',
+    title: 'Market framework',
     icon: Layers,
     color: 'text-ember-400',
     bg: 'bg-ember-500/10 border-ember-500/20',
@@ -57,7 +57,7 @@ const TRADING_CONCEPTS = [
   },
   {
     id: 'technical-analysis',
-    title: 'Technical Analysis',
+    title: 'Technical analysis',
     icon: BarChart2,
     color: 'text-accent-blue',
     bg: 'bg-accent-blue/10 border-accent-blue/20',
@@ -79,7 +79,7 @@ const TRADING_CONCEPTS = [
   },
   {
     id: 'risk-management',
-    title: 'Risk Management',
+    title: 'Risk management',
     icon: ShieldAlert,
     color: 'text-amber-400',
     bg: 'bg-amber-500/10 border-amber-500/20',
@@ -123,7 +123,7 @@ const TRADING_CONCEPTS = [
   },
   {
     id: 'trading-playbooks',
-    title: 'Trading Playbooks',
+    title: 'Trading playbooks',
     icon: Target,
     color: 'text-rose-400',
     bg: 'bg-rose-500/10 border-rose-500/20',
@@ -174,7 +174,7 @@ const MARKET_INTERPRETATION = [
     text: 'Rising VIX, stronger dollar, widening credit stress, and failed breakouts often push traders toward defense and cash.',
   },
   {
-    title: 'Wait Conditions',
+    title: 'Wait conditions',
     text: 'Mixed macro, low-conviction price action, and choppy indicators are usually a signal to reduce size rather than force a trade.',
   },
 ]
@@ -202,7 +202,7 @@ const CORE_INDICATORS = [
     note: 'Works better with trend context',
   },
   {
-    name: 'Bollinger Bands',
+    name: 'Bollinger bands',
     use: 'Volatility and stretch',
     bullish: 'Rebound from lower band in healthy uptrend',
     bearish: 'Rejection from upper band in healthy downtrend',
@@ -231,7 +231,7 @@ const PATTERN_GUIDE = [
     bestUse: 'At support after a selloff',
   },
   {
-    name: 'Shooting Star',
+    name: 'Shooting star',
     type: 'Bearish reversal',
     bestUse: 'At resistance after an extended push',
   },
@@ -427,7 +427,7 @@ export default function LearnPage() {
                 <span className="text-xs text-gray-500">Rates, inflation and risk</span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                <MacroStat label="Fed Funds" value={macroVal('fed_funds_rate')} unit="%" />
+                <MacroStat label="US interest rate" value={macroVal('fed_funds_rate')} unit="%" />
                 <MacroStat label="CPI (YoY)" value={macroVal('cpi_yoy')} unit="%" />
                 <MacroStat label="10Y Treasury" value={macroVal('treasury_10y')} unit="%" />
                 <MacroStat label="Unemployment" value={macroVal('unemployment')} unit="%" />
@@ -543,9 +543,9 @@ export default function LearnPage() {
             <thead>
               <tr className="text-left text-gray-400 border-b border-surface-border">
                 <th className="pb-2 pr-4 font-medium">Indicator</th>
-                <th className="pb-2 pr-4 font-medium">Best For</th>
-                <th className="pb-2 pr-4 font-medium text-green-400">Bullish Read</th>
-                <th className="pb-2 pr-4 font-medium text-red-400">Bearish Read</th>
+                <th className="pb-2 pr-4 font-medium">Best for</th>
+                <th className="pb-2 pr-4 font-medium text-green-400">Bullish sign</th>
+                <th className="pb-2 pr-4 font-medium text-red-400">Bearish sign</th>
                 <th className="pb-2 font-medium text-yellow-400">Note</th>
               </tr>
             </thead>
@@ -581,7 +581,7 @@ export default function LearnPage() {
               <tr className="text-left text-gray-400 border-b border-surface-border">
                 <th className="pb-2 pr-4 font-medium">Pattern</th>
                 <th className="pb-2 pr-4 font-medium">Message</th>
-                <th className="pb-2 font-medium">Best Use</th>
+                <th className="pb-2 font-medium">Best use</th>
               </tr>
             </thead>
             <tbody className="text-gray-300">

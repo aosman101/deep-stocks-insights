@@ -37,6 +37,7 @@
   body {
     @apply bg-surface text-parchment font-sans;
     background-color: var(--bg);
+    word-spacing: 0.05em;
   }
 
   /* A clear outline for anyone using the keyboard */
@@ -58,9 +59,10 @@
   ::-webkit-scrollbar-thumb:hover { background: rgba(138, 178, 255, 0.55); background-clip: padding-box; }
 
   /* Numeric tabular feel everywhere */
-  .font-mono, code, kbd, samp { font-variant-numeric: tabular-nums; }
+  .font-mono, code, kbd, samp { font-variant-numeric: tabular-nums; word-spacing: 0; }
 
   h1, h2, h3, h4 { letter-spacing: -0.015em; text-wrap: balance; }
+  p { text-wrap: pretty; }
 }
 
 /* ──────────────────────────────────────────────────────────────
@@ -86,6 +88,8 @@
       0 1px 2px 0 rgba(0, 0, 0, 0.35),
       0 12px 32px -16px rgba(0, 0, 0, 0.55);
   }
+  /* A wash of the page's colour across the top corner of each card */
+  .card { background-image: linear-gradient(150deg, color-mix(in srgb, var(--tint) 11%, transparent), transparent 42%); }
   .card::before {
     content: '';
     position: absolute;
@@ -262,8 +266,8 @@
   .tinted { transition: --tint 0.9s ease; }
   .ambient {
     background-image:
-      radial-gradient(ellipse 60% 48% at 12% 0%, color-mix(in srgb, var(--tint) 20%, transparent), transparent 65%),
-      radial-gradient(ellipse 65% 50% at 100% 100%, color-mix(in srgb, var(--tint) 11%, transparent), transparent 62%);
+      radial-gradient(ellipse 60% 48% at 12% 0%, color-mix(in srgb, var(--tint) 30%, transparent), transparent 65%),
+      radial-gradient(ellipse 65% 50% at 100% 100%, color-mix(in srgb, var(--tint) 18%, transparent), transparent 62%);
     animation: ambient 14s ease-in-out infinite alternate;
   }
 

@@ -477,7 +477,7 @@ function SessionDetail({ sessionId, onBack, onSessionsChanged }) {
         <div className="grid gap-4 px-5 py-5 lg:grid-cols-[1.7fr,1fr]">
           <Stagger className="grid gap-4 sm:grid-cols-2">
             <MetricCard
-              label="Current Capital"
+              label="Current capital"
               value={stats?.current_capital} format={formatMoney}
               subtext={`Started with ${formatMoney(session.initial_capital)}`}
               icon={DollarSign}
@@ -490,25 +490,25 @@ function SessionDetail({ sessionId, onBack, onSessionsChanged }) {
               tone={sessionTone}
             />
             <MetricCard
-              label="Win Rate"
+              label="Win rate"
               value={stats?.win_rate} format={(value) => formatPercent(value)}
               subtext={`${stats?.winners ?? 0} winners / ${stats?.losers ?? 0} losers`}
               icon={BarChart3}
             />
             <MetricCard
-              label="Open Trades"
+              label="Open trades"
               value={stats?.open_trades}
               subtext={`Max open limit: ${session.max_open_trades}`}
               icon={Bot}
             />
           </Stagger>
 
-          <div className="relative overflow-hidden border border-surface-border bg-surface-deep/40 px-4 py-4">
+          <div className="relative overflow-hidden rounded-lg border border-surface-border bg-surface-deep/40 px-4 py-4">
             {runningCycle && <span className="scan-line" aria-hidden="true" />}
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <p className="text-xs font-medium text-gray-500">Manual run</p>
-                <h2 className="mt-1 text-lg font-semibold text-white">Run Agent</h2>
+                <h2 className="mt-1 text-lg font-semibold text-white">Run the agent</h2>
               </div>
               <Bot className="h-5 w-5 text-accent-blue" />
             </div>
@@ -562,22 +562,22 @@ function SessionDetail({ sessionId, onBack, onSessionsChanged }) {
           <div className="mt-4 space-y-3 text-sm">
             <div className="flex items-center justify-between rounded-xl bg-surface-hover px-4 py-3">
               <span className="text-gray-500">Strategy</span>
-              <span className="font-medium text-white">{session.strategy}</span>
+              <span className="font-medium capitalize text-white">{session.strategy?.replace(/_/g, ' ')}</span>
             </div>
             <div className="flex items-center justify-between rounded-xl bg-surface-hover px-4 py-3">
               <span className="text-gray-500">Tracked assets</span>
               <span className="font-medium text-white">{session.assets}</span>
             </div>
             <div className="flex items-center justify-between rounded-xl bg-surface-hover px-4 py-3">
-              <span className="text-gray-500">Risk Per Trade</span>
+              <span className="text-gray-500">Risk per trade</span>
               <span className="font-medium text-white">{formatPercent(session.risk_per_trade * 100, 1)}</span>
             </div>
             <div className="flex items-center justify-between rounded-xl bg-surface-hover px-4 py-3">
-              <span className="text-gray-500">Max Open Trades</span>
+              <span className="text-gray-500">Most open trades</span>
               <span className="font-medium text-white">{session.max_open_trades}</span>
             </div>
             <div className="flex items-center justify-between rounded-xl bg-surface-hover px-4 py-3">
-              <span className="text-gray-500">Stopped At</span>
+              <span className="text-gray-500">Stopped</span>
               <span className="font-medium text-white">{formatDate(session.stopped_at)}</span>
             </div>
           </div>
@@ -644,7 +644,7 @@ function SessionCard({ session, onOpen, onDelete, onChangeStatus, actionId }) {
             </div>
             <div className="rounded-xl bg-surface-hover px-3 py-3">
               <div className="text-xs text-gray-500">Strategy</div>
-              <div className="mt-1 text-sm font-medium text-white">{session.strategy}</div>
+              <div className="mt-1 text-sm font-medium capitalize text-white">{session.strategy?.replace(/_/g, ' ')}</div>
             </div>
           </div>
           {session.notes ? <p className="mt-3 text-sm text-gray-500">{session.notes}</p> : null}

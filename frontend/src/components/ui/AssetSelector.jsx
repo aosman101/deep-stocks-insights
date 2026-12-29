@@ -89,7 +89,7 @@ export default function AssetSelector({ value, onChange, assetType = 'all', allo
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => { setActive(Math.max(filtered.findIndex((item) => item.symbol === value), 0)); setOpen((was) => !was) }}
-        className="flex min-w-[180px] items-center gap-2 border border-surface-border bg-surface-deep/60 px-3 py-2 text-sm text-parchment transition-colors hover:border-ember-500/50"
+        className="flex min-w-[180px] items-center gap-2 rounded-lg border border-surface-border bg-surface-deep/60 px-3 py-2 text-sm text-parchment transition-colors hover:border-ember-500/50"
       >
         {selected ? (
           <span className="flex-1 truncate text-left font-mono font-medium">
@@ -109,7 +109,7 @@ export default function AssetSelector({ value, onChange, assetType = 'all', allo
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6, transition: { duration: 0.12 } }}
             transition={{ duration: 0.22, ease: EASE }}
-            className="absolute left-0 top-full z-50 mt-1 w-72 border border-surface-ring bg-surface-card shadow-2xl"
+            className="absolute left-0 top-full z-50 mt-1 w-72 overflow-hidden rounded-xl border border-surface-ring bg-surface-card shadow-2xl"
           >
             <div className="flex items-center gap-2 border-b border-surface-border px-3 py-2.5">
               <Search className="h-4 w-4 flex-shrink-0 text-ember-500" />

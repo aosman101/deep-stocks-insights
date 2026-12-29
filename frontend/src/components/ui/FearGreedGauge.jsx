@@ -3,11 +3,11 @@ import { useEffect, useRef, useState } from 'react'
 import { animate, useReducedMotion } from 'motion/react'
 
 const ZONES = [
-  { label: 'Extreme Fear', color: '#ef4444', from: 0, to: 25 },
+  { label: 'Extreme fear', color: '#ef4444', from: 0, to: 25 },
   { label: 'Fear', color: '#f97316', from: 25, to: 45 },
   { label: 'Neutral', color: '#eab308', from: 45, to: 55 },
   { label: 'Greed', color: '#84cc16', from: 55, to: 75 },
-  { label: 'Extreme Greed', color: '#22c55e', from: 75, to: 100 },
+  { label: 'Extreme greed', color: '#22c55e', from: 75, to: 100 },
 ]
 const [CX, CY, R] = [100, 100, 74]
 
@@ -71,7 +71,7 @@ export default function FearGreedGauge({ value, classification, updated }) {
       )}
       {known && updated && (
         <p className="mt-1 text-xs text-parchment-faint">
-          Updated · {new Date(/Z|[+-]\d\d:\d\d$/.test(updated) ? updated : `${updated}Z`).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          Updated {new Date(/Z|[+-]\d\d:\d\d$/.test(updated) ? updated : `${updated}Z`).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
         </p>
       )}
     </div>

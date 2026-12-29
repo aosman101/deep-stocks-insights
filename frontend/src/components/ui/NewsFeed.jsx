@@ -88,7 +88,7 @@ export default function NewsFeed({ category = 'general', maxItems = 8 }) {
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-surface-border">
         <h2 className="text-sm font-semibold text-white flex items-center gap-2">
           <Newspaper className="w-4 h-4 text-accent-blue" />
-          Market News
+          Headlines by topic
         </h2>
         <SegmentedControl size="sm" label="News category" options={CATEGORIES} value={activeCategory} onChange={setActiveCategory} />
       </div>

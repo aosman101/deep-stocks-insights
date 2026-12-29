@@ -32,7 +32,7 @@ export default function AuthLayout({ title, subtitle, children }) {
         <Logo className="animate-fade-in" />
         <div className="grid flex-1 grid-cols-1 items-center gap-12 py-8 lg:grid-cols-[1fr_26rem] lg:gap-20">
           <Stagger gap={0.1} delay={0.15} className="hidden max-w-xl self-start pt-[9vh] lg:block">
-            <StaggerItem as="p" className="font-display text-5xl font-semibold leading-[1.05] tracking-tightest xl:text-6xl">
+            <StaggerItem as="p" className="font-display text-5xl font-semibold leading-[1.08] tracking-tightest [text-wrap:balance] xl:text-6xl">
               Know the range before you make the move.
             </StaggerItem>
             <StaggerItem as="p" className="mt-6 max-w-md text-lg leading-relaxed text-parchment-dim">

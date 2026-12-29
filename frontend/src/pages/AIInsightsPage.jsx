@@ -74,7 +74,7 @@ function SentimentGauge({ buyCount, sellCount, holdCount, bias }) {
         bias === 'BEARISH' ? 'bg-red-500/10 border-red-500/30 text-red-400' :
         'bg-yellow-500/10 border-yellow-500/30 text-yellow-400'
       }`}>
-        Overall: {bias}
+        Overall: {bias.charAt(0) + bias.slice(1).toLowerCase()}
       </div>
     </div>
   )
@@ -91,7 +91,7 @@ function MoverCard({ r, rank, type }) {
     <button
       onClick={() => navigate(`/predict?asset=${r.symbol}`)}
       type="button"
-      className={`h-full w-full border p-4 text-left transition-all duration-300 hover:-translate-y-1 hover:border-ember-500/50 ${bg}`}
+      className={`h-full w-full rounded-xl border p-4 text-left transition-all duration-300 hover:-translate-y-1 hover:border-ember-500/50 ${bg}`}
     >
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-2">
@@ -134,7 +134,7 @@ function HeatmapCell({ r, onClick, dimmed, onPoint }) {
       onMouseEnter={() => onPoint(r)}
       onFocus={() => onPoint(r)}
       aria-label={`${r.symbol}, ${r.name}: score ${score.toFixed(2)}. Open forecast`}
-      className={`relative w-full border p-3 text-center transition-all duration-200 hover:z-10 hover:scale-110 hover:shadow-ember-glow focus-visible:z-10 focus-visible:scale-110 ${dimmed ? 'opacity-20' : ''}`}
+      className={`relative w-full rounded-lg border p-3 text-center transition-all duration-200 hover:z-10 hover:scale-110 hover:shadow-ember-glow focus-visible:z-10 focus-visible:scale-110 ${dimmed ? 'opacity-20' : ''}`}
       style={{ background: bg, borderColor: border }}
     >
       <p className="font-mono font-bold text-white text-xs">{r.symbol}</p>
@@ -248,7 +248,7 @@ function AssetRow({ r, expanded, onToggle }) {
           {/* Score components */}
           {r.score_components && (
             <div>
-              <p className="text-xs text-gray-500 mb-2">Score Breakdown</p>
+              <p className="text-xs text-gray-500 mb-2">Score breakdown</p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {Object.entries(r.score_components).map(([k, v]) => (
                   <div key={k} className="bg-surface rounded px-2 py-1.5 flex items-center justify-between">
@@ -426,7 +426,7 @@ export default function AIInsightsPage() {
           </div>
 
           {unmodelled > 0 && (
-            <p className="flex items-start gap-2 border-l-2 border-gold bg-surface-card px-4 py-3 text-sm text-parchment-dim">
+            <p className="flex items-start gap-2 rounded-lg border border-gold/40 bg-surface-card px-4 py-3 text-sm text-parchment-dim">
               <Info className="mt-0.5 h-4 w-4 flex-shrink-0 text-gold" aria-hidden="true" />
               {unmodelled} of these assets have no trained LightGBM model yet. They are scored from indicators alone and show no forecast. An admin can train the models on the Admin page.
             </p>

@@ -27,7 +27,7 @@ function Toast({ toast, onDismiss }) {
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: 40, transition: { duration: 0.18 } }}
       transition={SPRING}
-      className={`relative flex items-start gap-3 overflow-hidden border border-l-2 border-surface-ring bg-surface-card px-4 py-3 shadow-2xl ${COLORS[toast.type] ?? COLORS.info}`}
+      className={`relative flex items-start gap-3 overflow-hidden rounded-lg border border-l-2 border-surface-ring bg-surface-card px-4 py-3 shadow-2xl ${COLORS[toast.type] ?? COLORS.info}`}
     >
       <Icon className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" />
       <p className="flex-1 text-sm text-parchment">{toast.message}</p>

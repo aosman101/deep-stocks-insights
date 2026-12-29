@@ -2,7 +2,7 @@ import { CHART } from '../../lib/chart'
 
 export function TooltipBox({ title, children }) {
   return (
-    <div className="border border-surface-ring bg-surface-card/95 px-3 py-2 text-xs shadow-2xl backdrop-blur">
+    <div className="rounded-lg border border-surface-ring bg-surface-card/95 px-3 py-2 text-xs shadow-2xl backdrop-blur">
       {title && <p className="mb-1.5 text-xs text-parchment-muted">{title}</p>}
       <div className="space-y-1">{children}</div>
     </div>

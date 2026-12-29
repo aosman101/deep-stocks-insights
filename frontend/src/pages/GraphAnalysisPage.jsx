@@ -33,7 +33,7 @@ const INDICATOR_OPTIONS = [
 const OVERLAY_OPTIONS = [
   { id: 'sma',  label: 'SMA 20/50' },
   { id: 'ema',  label: 'EMA 20' },
-  { id: 'bb',   label: 'Bollinger Bands' },
+  { id: 'bb',   label: 'Bollinger bands' },
 ]
 
 function ToggleChip({ label, active, onClick }) {
@@ -42,7 +42,7 @@ function ToggleChip({ label, active, onClick }) {
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`inline-flex items-center border px-3 py-1.5 text-xs font-medium transition-all duration-200 active:scale-95 ${
+      className={`inline-flex items-center rounded-lg border px-3 py-1.5 text-xs font-medium transition-all duration-200 active:scale-95 ${
         active
           ? 'border-ember-500/50 bg-ember-500/15 text-ember-300'
           : 'border-surface-border text-parchment-muted hover:border-surface-ring hover:text-parchment'
@@ -224,7 +224,7 @@ export default function GraphAnalysisPage() {
         <>
           {/* Overall signal */}
           {summary.overall_signal && (
-            <div className="flex items-center gap-4 flex-wrap px-4 py-3 bg-surface-card border border-surface-border">
+            <div className="flex items-center gap-4 flex-wrap px-4 py-3 rounded-xl bg-surface-card border border-surface-border">
               <div className="flex items-center gap-2">
                 <span className="text-xs text-gray-400">Overall signal:</span>
                 <SignalBadge signal={summary.overall_signal} />

@@ -98,7 +98,7 @@ export default function Sidebar({ open, onClose }) {
             onClick={handleNav}
             className="flex items-center gap-3 group"
           >
-            <div className="relative flex h-9 w-9 items-center justify-center border border-surface-ring bg-surface-deep">
+            <div className="relative flex h-9 w-9 items-center justify-center rounded-full border border-surface-ring bg-surface-deep">
               <User className="w-4 h-4 text-parchment-dim group-hover:text-ember-500 transition-colors" />
               <div className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-bull ring-2 ring-surface-card" />
             </div>
@@ -116,7 +116,7 @@ export default function Sidebar({ open, onClose }) {
 
           <button
             onClick={handleLogout}
-            className="w-full flex items-center gap-2 px-3 py-2 border border-surface-border text-xs text-parchment-muted hover:text-bear hover:border-bear/50 hover:bg-bear/5 transition-all"
+            className="w-full flex items-center gap-2 px-3 py-2 rounded-lg border border-surface-border text-xs text-parchment-muted hover:text-bear hover:border-bear/50 hover:bg-bear/5 transition-all"
           >
             <LogOut className="w-3 h-3" />
             Sign out

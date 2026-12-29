@@ -23,7 +23,7 @@ import { Activity, BarChart2, BrainCircuit, Cpu, Gauge, Info, Layers3, RefreshCw
 const MODEL_META = {
   nhits: {
     label: 'N-HiTS',
-    title: 'Hierarchical Forecaster',
+    title: 'Hierarchical forecaster',
     icon: Cpu,
     accent: 'text-accent-blue',
     border: 'border-accent-blue/40',
@@ -32,7 +32,7 @@ const MODEL_META = {
   },
   tft: {
     label: 'TFT',
-    title: 'Attention Forecaster',
+    title: 'Attention forecaster',
     icon: BrainCircuit,
     accent: 'text-ember-400',
     border: 'border-ember-500/30',
@@ -41,7 +41,7 @@ const MODEL_META = {
   },
   ensemble: {
     label: 'Ensemble',
-    title: 'Combined Forecast',
+    title: 'Combined forecast',
     icon: Layers3,
     accent: 'text-pink-400',
     border: 'border-pink-500/30',
@@ -50,7 +50,7 @@ const MODEL_META = {
   },
   lightgbm: {
     label: 'LightGBM',
-    title: 'Direction Guess',
+    title: 'Direction guess',
     icon: BarChart2,
     accent: 'text-yellow-400',
     border: 'border-yellow-500/30',
@@ -132,7 +132,7 @@ function HorizonTable({ predictions }) {
         <thead>
           <tr className="border-b border-surface-border text-xs text-gray-400">
             <th className="py-2 text-left font-medium">Horizon</th>
-            <th className="py-2 text-right font-medium">Predicted Price</th>
+            <th className="py-2 text-right font-medium">Predicted price</th>
             <th className="py-2 text-right font-medium">Change</th>
             <th className="py-2 text-right font-medium">Signal</th>
             <th className="py-2 text-right font-medium">Confidence</th>
@@ -469,7 +469,7 @@ export default function PredictPage() {
         <>
           <Stagger key={activeModel} className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             <StaggerItem><StatCard
-              title="Current Price"
+              title="Current price"
               value={formatPrice(currentPrice)}
               sub={quote?.change_24h_pct != null ? `${formatPercent(quote.change_24h_pct)} today` : null}
               trend={quote?.change_24h_pct >= 0 ? 'up' : 'down'}
@@ -477,20 +477,20 @@ export default function PredictPage() {
               accent
             /></StaggerItem>
             <StaggerItem><StatCard
-              title="Model Signal"
+              title="Model signal"
               value={<SignalBadge signal={activePrediction.signal} />}
               sub={activePrediction.confidence != null ? `${activePrediction.confidence.toFixed(1)}% confidence` : null}
               icon={Gauge}
             /></StaggerItem>
             <StaggerItem><StatCard
-              title="Predicted Close"
+              title="Predicted close"
               value={formatPrice(activePrediction.predicted_close)}
               sub={activePrediction.predicted_change_pct != null ? formatPercent(activePrediction.predicted_change_pct) : null}
               trend={activePrediction.predicted_change_pct != null ? (isUp ? 'up' : 'down') : null}
               icon={activeModel === 'lightgbm' ? BarChart2 : activeModel === 'tft' ? BrainCircuit : Cpu}
             /></StaggerItem>
             <StaggerItem><StatCard
-              title="Model Version"
+              title="Model version"
               value={activeModelMeta.label}
               sub={activePayload.model_version ?? 'Unversioned'}
               icon={Shield}
@@ -613,8 +613,8 @@ export default function PredictPage() {
               {[
                 { label: 'Mean', value: mcData.final_price_stats.mean },
                 { label: 'Median', value: mcData.final_price_stats.median },
-                { label: 'P5 (bear)', value: mcData.final_price_stats.p5 },
-                { label: 'P95 (bull)', value: mcData.final_price_stats.p95 },
+                { label: 'Low end (1 in 20)', value: mcData.final_price_stats.p5 },
+                { label: 'High end (1 in 20)', value: mcData.final_price_stats.p95 },
               ].map(({ label, value }) => (
                 <div key={label} className="rounded-lg bg-surface-hover px-3 py-2 text-center">
                   <p className="text-gray-500">{label}</p>

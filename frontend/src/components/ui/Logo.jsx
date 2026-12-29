@@ -16,7 +16,7 @@ export default function Logo({ className = '' }) {
         <path d="M8 21a8 8 0 0 1 16 0z" fill={`url(#${id})`} />
         <path d="M5 21l6 0 3 4 4-7 3 3h6" fill="none" stroke="#e8ebf7" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
-      <span className="font-display text-base font-semibold leading-tight text-parchment">Deep Stock Insights</span>
+      <span className="whitespace-nowrap font-display text-base [word-spacing:0] font-semibold leading-tight text-parchment">Deep Stock Insights</span>
     </div>
   )
 }

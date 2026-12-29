@@ -210,11 +210,11 @@ function MethodCard({ methodKey, method, active, onSelect, highlight }) {
             <p className="mt-1 text-sm font-bold text-white">{method.directional_accuracy}%</p>
           </div>
           <div>
-            <p className="text-xs text-gray-500">MAE</p>
+            <p className="text-xs text-gray-500">Average miss</p>
             <p className="mt-1 text-sm font-bold text-white">${method.mae?.toFixed(2)}</p>
           </div>
           <div>
-            <p className="text-xs text-gray-500">MAPE</p>
+            <p className="text-xs text-gray-500">Miss, %</p>
             <p className="mt-1 text-sm font-bold text-white">{method.mape?.toFixed(2)}%</p>
           </div>
         </div>
@@ -376,19 +376,19 @@ export default function ComparisonPage() {
                   tone={activeMethod.directional_accuracy > (bestGuess ?? 50) ? 'good' : 'bad'}
                 />
                 <MetricBox
-                  label="RMSE"
+                  label="Weighted miss (RMSE)"
                   value={activeMethod.rmse} format={(value) => `$${value.toFixed(2)}`}
                   sub="Penalises large misses"
                   tone="neutral"
                 />
                 <MetricBox
-                  label="MAE"
+                  label="Average miss (MAE)"
                   value={activeMethod.mae} format={(value) => `$${value.toFixed(2)}`}
                   sub={accuracy.baseline ? `No-change guess: $${accuracy.baseline.no_change_mae.toFixed(2)}` : 'Mean Absolute Error'}
                   tone={accuracy.baseline && activeMethod.mae < accuracy.baseline.no_change_mae ? 'good' : 'neutral'}
                 />
                 <MetricBox
-                  label="MAPE"
+                  label="Average miss, % (MAPE)"
                   value={activeMethod.mape} format={(value) => `${value.toFixed(2)}%`}
                   sub={`${activeMethod.total_predictions} days tested`}
                   tone={activeMethod.mape < 5 ? 'good' : 'neutral'}
@@ -401,7 +401,7 @@ export default function ComparisonPage() {
 
               {comparisonRows.length > 0 ? (
                 <Reveal key={`${asset}-${selectedMethod}`} className="card">
-                  <h2 className="text-sm font-semibold text-white">Predicted vs Actual (last {comparisonRows.length} sessions)</h2>
+                  <h2 className="text-sm font-semibold text-white">Predicted and actual price (last {comparisonRows.length} sessions)</h2>
                   <ChartLegend
                     className="my-3"
                     items={[{ label: 'Actual', color: CHART.ink }, { label: 'Predicted', color: CHART.blue, dashed: true }, { label: 'Close before', color: CHART.quiet }]}

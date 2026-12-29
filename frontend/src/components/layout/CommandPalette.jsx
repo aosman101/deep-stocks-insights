@@ -117,7 +117,7 @@ export default function CommandPalette({ open, onClose }) {
                 aria-activedescendant={results[current] ? `palette-${results[current].id}` : undefined}
                 className="w-full bg-transparent py-4 text-sm text-parchment placeholder-parchment-faint outline-none focus-visible:outline-none"
               />
-              <kbd className="border border-surface-border px-1.5 py-0.5 text-[10px] text-parchment-faint">Esc</kbd>
+              <kbd className="rounded border border-surface-border px-1.5 py-0.5 text-[10px] text-parchment-faint">Esc</kbd>
             </div>
             <ul id="palette-list" ref={list} role="listbox" aria-label="Results" className="max-h-[50vh] overflow-y-auto py-2">
               {results.length === 0 && <li className="px-4 py-8 text-center text-sm text-parchment-muted">Nothing matches “{query}”.</li>}
