@@ -6,6 +6,12 @@ import AssetSelector from '../components/ui/AssetSelector'
 import SignalBadge from '../components/ui/SignalBadge'
 import StatCard from '../components/ui/StatCard'
 import LoadingSpinner from '../components/ui/LoadingSpinner'
+import PageHeader from '../components/ui/PageHeader'
+import AnimatedNumber from '../components/motion/AnimatedNumber'
+import Expandable from '../components/motion/Expandable'
+import Meter from '../components/motion/Meter'
+import PriceFlash from '../components/motion/PriceFlash'
+import { Reveal, Stagger, StaggerItem } from '../components/motion/Reveal'
 import MonteCarloCone from '../components/charts/MonteCarloCone'
 import MoveForecast, { formatPrice } from '../components/predict/MoveForecast'
 import RiskPlanner from '../components/predict/RiskPlanner'
@@ -49,8 +55,8 @@ const MODEL_META = {
     label: 'Ensemble',
     title: 'Combined Forecast',
     icon: Layers3,
-    accent: 'text-violet-400',
-    border: 'border-violet-500/30',
+    accent: 'text-pink-400',
+    border: 'border-pink-500/30',
     button: 'btn-ghost',
     summary: 'A confidence-weighted blend of every model available for this asset.',
   },
@@ -79,15 +85,10 @@ function FeatureImportanceBar({ features = [] }) {
 
   return (
     <div className="space-y-2">
-      {features.map((feature) => (
+      {features.map((feature, index) => (
         <div key={feature.feature} className="flex items-center gap-3">
           <span className="w-28 flex-shrink-0 truncate text-xs text-gray-400">{feature.feature}</span>
-          <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-hover">
-            <div
-              className="h-full rounded-full bg-accent-blue"
-              style={{ width: `${(feature.importance / max) * 100}%` }}
-            />
-          </div>
+          <Meter value={(feature.importance / max) * 100} className="h-2 flex-1 bg-surface-hover" barClassName="bg-ember-500" delay={index * 0.04} />
           <span className="w-12 text-right font-mono text-xs text-gray-300">{feature.importance?.toFixed(4)}</span>
         </div>
       ))}
@@ -189,13 +190,8 @@ function ProbabilityPanel({ probabilities }) {
         const value = probabilities[key] ?? 0
         return (
           <div key={key} className="text-center">
-            <div className="relative mb-2 h-3 w-full rounded-full bg-surface-hover">
-              <div
-                className={`absolute left-0 top-0 h-full rounded-full ${color}`}
-                style={{ width: `${value}%`, opacity: 0.85 }}
-              />
-            </div>
-            <p className={`font-mono text-lg font-bold ${text}`}>{value.toFixed(1)}%</p>
+            <Meter value={value} className="mb-2 h-3 w-full bg-surface-hover" barClassName={color} />
+            <p className={`font-mono text-lg font-bold ${text}`}><AnimatedNumber value={value} from={0} format={(number) => `${number.toFixed(1)}%`} /></p>
             <p className="text-xs text-gray-400">{label}</p>
           </div>
         )
@@ -214,8 +210,10 @@ function ModelModeCard({ active, modelKey, payload, onSelect }) {
 
   return (
     <button
+      type="button"
+      aria-pressed={active}
       onClick={onSelect}
-      className={`card text-left transition-colors ${
+      className={`card-hover text-left ${
         active ? meta.border : 'border-surface-border hover:border-surface-border/80'
       }`}
     >
@@ -392,18 +390,10 @@ export default function PredictPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-xl font-bold text-white">
-            <Target className="h-5 w-5 text-accent-blue" />
-            Predict
-          </h1>
-          <p className="mt-0.5 text-sm text-gray-400">
-            How far a price could move, with a separate guess at the direction.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
+      <PageHeader
+        eyebrow="Forecast desk" icon={Target} title="How far could" accent="it move?"
+        description="How far a price could move, with a separate guess at the direction."
+      >
           <AssetSelector value={asset} onChange={setAsset} />
           <button onClick={() => { setNotice(''); fetchPredictions(asset, { force: true }) }} className="btn-ghost" disabled={loading}>
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
@@ -419,15 +409,18 @@ export default function PredictPage() {
               {trainingModel === activeModel ? 'Retraining…' : `Retrain ${activeModelMeta.label}`}
             </button>
           )}
-        </div>
-      </div>
+      </PageHeader>
 
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <h2 className="text-3xl font-bold text-white">{asset}</h2>
-        <p className="text-2xl font-semibold text-white">{formatPrice(currentPrice)}</p>
-        <p className={`text-sm font-medium ${quote?.change_24h_pct >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-          {quote?.change_24h_pct != null ? `${formatPercent(quote.change_24h_pct)} today` : ''}
-        </p>
+      <div key={asset} className="flex animate-rise flex-wrap items-baseline gap-x-5 gap-y-1">
+        <h2 className="headline text-5xl leading-none">{asset}</h2>
+        <PriceFlash value={currentPrice} className="font-mono text-2xl text-parchment">
+          <AnimatedNumber value={currentPrice} format={(value) => formatPrice(value, currentPrice)} />
+        </PriceFlash>
+        {quote?.change_24h_pct != null && (
+          <p className={`flex items-center gap-1.5 font-mono text-sm ${quote.change_24h_pct >= 0 ? 'text-bull' : 'text-bear'}`}>
+            {quote.change_24h_pct >= 0 ? '▲' : '▼'} {formatPercent(quote.change_24h_pct)} today
+          </p>
+        )}
       </div>
 
       <MoveForecast data={move.data} error={move.error} loading={loading || !move.error} />
@@ -448,7 +441,8 @@ export default function PredictPage() {
         </p>
       )}
 
-      {showGuess && <div className={`grid gap-4 ${
+      <Expandable open={showGuess}>
+      <div className={`grid gap-4 pt-1 ${
         availableModels.length >= 4 ? 'sm:grid-cols-2 xl:grid-cols-4' : availableModels.length === 3 ? 'lg:grid-cols-3' : availableModels.length === 2 ? 'lg:grid-cols-2' : 'grid-cols-1'
       }`}>
         {availableModels.map((model) => (
@@ -460,7 +454,8 @@ export default function PredictPage() {
             onSelect={() => setActiveModel(model.model_key)}
           />
         ))}
-      </div>}
+      </div>
+      </Expandable>
 
       {notice && (
         <div className="flex items-start gap-2 rounded-lg border border-accent-blue/30 bg-accent-blue/10 px-4 py-3 text-sm text-gray-200">
@@ -484,35 +479,35 @@ export default function PredictPage() {
 
       {showGuess && !loading && activePayload?.status === 'ok' && activePrediction && (
         <>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <StatCard
+          <Stagger key={activeModel} className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <StaggerItem><StatCard
               title="Current Price"
               value={formatPrice(currentPrice)}
               sub={quote?.change_24h_pct != null ? `${formatPercent(quote.change_24h_pct)} today` : null}
               trend={quote?.change_24h_pct >= 0 ? 'up' : 'down'}
               icon={Activity}
               accent
-            />
-            <StatCard
+            /></StaggerItem>
+            <StaggerItem><StatCard
               title="Model Signal"
               value={<SignalBadge signal={activePrediction.signal} />}
               sub={activePrediction.confidence != null ? `${activePrediction.confidence.toFixed(1)}% confidence` : null}
               icon={Gauge}
-            />
-            <StatCard
+            /></StaggerItem>
+            <StaggerItem><StatCard
               title="Predicted Close"
               value={formatPrice(activePrediction.predicted_close)}
               sub={activePrediction.predicted_change_pct != null ? formatPercent(activePrediction.predicted_change_pct) : null}
               trend={activePrediction.predicted_change_pct != null ? (isUp ? 'up' : 'down') : null}
               icon={activeModel === 'lightgbm' ? BarChart2 : activeModel === 'tft' ? BrainCircuit : Cpu}
-            />
-            <StatCard
+            /></StaggerItem>
+            <StaggerItem><StatCard
               title="Model Version"
               value={activeModelMeta.label}
               sub={activePayload.model_version ?? 'Unversioned'}
               icon={Shield}
-            />
-          </div>
+            /></StaggerItem>
+          </Stagger>
 
           {activePayload.predictions?.length > 1 && (
             <div className="card space-y-3">
@@ -614,7 +609,7 @@ export default function PredictPage() {
       )}
 
       {mcData?.projection && (
-        <div className="card space-y-3">
+        <Reveal key={`cone-${asset}`} className="card space-y-3">
           <div>
             <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
               <TrendingUp className="h-4 w-4 text-accent-blue" />
@@ -640,7 +635,7 @@ export default function PredictPage() {
               ))}
             </div>
           )}
-        </div>
+        </Reveal>
       )}
 
       {showGuess && !loading && activePayload && activePayload.status !== 'ok' && (

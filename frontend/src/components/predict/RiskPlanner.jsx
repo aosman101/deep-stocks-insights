@@ -4,10 +4,16 @@
  */
 import { useEffect, useState } from 'react'
 import { Shield } from 'lucide-react'
+import AnimatedNumber from '../motion/AnimatedNumber'
+import Meter from '../motion/Meter'
+import { Reveal } from '../motion/Reveal'
+import SegmentedControl from '../ui/SegmentedControl'
+import SliderField from '../ui/SliderField'
 import { formatPrice } from './MoveForecast'
 
-const HORIZONS = [['1d', 'Next day'], ['3d', '3 days'], ['7d', '7 days']]
-const SIDES = [['long', 'Buying'], ['short', 'Selling short']]
+const HORIZONS = [{ value: '1d', label: 'Next day' }, { value: '3d', label: '3 days' }, { value: '7d', label: '7 days' }]
+const SIDES = [{ value: 'long', label: 'Buying' }, { value: 'short', label: 'Selling short' }]
+const formatUnits = (units) => units.toLocaleString('en-US', { maximumFractionDigits: units < 10 ? 4 : 0 })
 const SAVED = 'dsi_risk_planner'
 
 function loadSaved() {
@@ -16,24 +22,6 @@ function loadSaved() {
   } catch {
     return { account: '10000', risk: '1' }
   }
-}
-
-function Choice({ options, value, onChange, label }) {
-  return (
-    <div role="group" aria-label={label} className="flex gap-1 rounded-lg bg-surface-hover p-1">
-      {options.map(([key, text]) => (
-        <button
-          key={key}
-          type="button"
-          onClick={() => onChange(key)}
-          aria-pressed={value === key}
-          className={`rounded-md px-3 py-1 text-xs ${value === key ? 'bg-accent-blue/20 text-white' : 'text-gray-400 hover:text-white'}`}
-        >
-          {text}
-        </button>
-      ))}
-    </div>
-  )
 }
 
 export default function RiskPlanner({ data }) {
@@ -60,8 +48,10 @@ export default function RiskPlanner({ data }) {
     return { ...stop, stopPrice, units, value, share: value != null ? (value / account) * 100 : null }
   })
 
+  const widest = Math.max(...plans.map((plan) => plan.distance_pct))
+
   return (
-    <div className="card space-y-4">
+    <Reveal className="card space-y-5">
       <div>
         <h2 className="flex items-center gap-2 text-lg font-semibold text-white">
           <Shield className="h-5 w-5 text-yellow-400" />
@@ -74,23 +64,27 @@ export default function RiskPlanner({ data }) {
         </p>
       </div>
 
-      <div className="flex flex-wrap items-end gap-4">
-        <label className="flex flex-col gap-1 text-xs text-gray-400">
-          Account size ($)
-          <input
-            type="number" min="0" step="any" className="input w-36" value={inputs.account}
-            onChange={(event) => setInputs((old) => ({ ...old, account: event.target.value }))}
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-gray-400">
-          Risk per trade (%)
-          <input
-            type="number" min="0" max="100" step="0.1" className="input w-28" value={inputs.risk}
-            onChange={(event) => setInputs((old) => ({ ...old, risk: event.target.value }))}
-          />
-        </label>
-        <Choice label="Holding for" options={HORIZONS} value={horizon} onChange={setHorizon} />
-        <Choice label="Trade side" options={SIDES} value={side} onChange={setSide} />
+      <div className="grid gap-x-8 gap-y-5 md:grid-cols-2">
+        <SliderField
+          label="Account size" prefix="$" min={500} max={100000} step={500} value={inputs.account}
+          onChange={(account) => setInputs((old) => ({ ...old, account }))}
+        />
+        <SliderField
+          label="Risk per trade" suffix="%" min={0.1} max={5} step={0.1} inputMax={100} value={inputs.risk}
+          onChange={(risk) => setInputs((old) => ({ ...old, risk }))}
+        />
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap gap-3">
+          <SegmentedControl label="Holding for" options={HORIZONS} value={horizon} onChange={setHorizon} />
+          <SegmentedControl label="Trade side" options={SIDES} value={side} onChange={setSide} />
+        </div>
+        {riskAmount != null && (
+          <p className="text-sm text-parchment-muted">
+            Most you would lose at a stop:{' '}
+            <AnimatedNumber value={riskAmount} duration={0.35} format={(value) => formatPrice(value, 100)} className="font-mono text-lg text-parchment" />
+          </p>
+        )}
       </div>
 
       {!valid && <p className="text-sm text-red-300">Enter an account size, and a risk between 0 and 100%.</p>}
@@ -110,16 +104,19 @@ export default function RiskPlanner({ data }) {
           </thead>
           <tbody>
             {plans.map((plan) => (
-              <tr key={plan.name} className="border-t border-surface-border">
+              <tr key={plan.name} className="border-t border-surface-border transition-colors hover:bg-surface-hover/50">
                 <td className="py-2 pr-3 text-white">{plan.label}</td>
-                <td className="py-2 pr-3 font-mono text-gray-200">{formatPrice(plan.stopPrice, price)}</td>
-                <td className="py-2 pr-3 font-mono text-gray-200">{plan.distance_pct.toFixed(1)}%</td>
+                <td className="py-2 pr-3 font-mono text-gray-200"><AnimatedNumber value={plan.stopPrice} duration={0.35} format={(value) => formatPrice(value, price)} /></td>
+                <td className="py-2 pr-3 font-mono text-gray-200">
+                  {plan.distance_pct.toFixed(1)}%
+                  <Meter value={(plan.distance_pct / widest) * 100} className="mt-1 h-1 w-20 bg-surface-hover" barClassName="bg-yellow-500" />
+                </td>
                 <td className="py-2 pr-3 text-gray-300">about {plan.close_beyond_pct}% of the time</td>
                 <td className="py-2 pr-3 text-right font-mono text-gray-200">
-                  {plan.units != null ? plan.units.toLocaleString('en-US', { maximumFractionDigits: plan.units < 10 ? 4 : 0 }) : '—'}
+                  <AnimatedNumber value={plan.units} duration={0.35} format={formatUnits} />
                 </td>
                 <td className="py-2 text-right">
-                  <span className="font-mono text-gray-200">{plan.value != null ? formatPrice(plan.value, 100) : '—'}</span>
+                  <span className="font-mono text-gray-200"><AnimatedNumber value={plan.value} duration={0.35} format={(value) => formatPrice(value, 100)} /></span>
                   {plan.share != null && (
                     <span className={`block text-xs ${plan.share > 100 ? 'text-red-300' : 'text-gray-400'}`}>
                       {plan.share.toFixed(0)}% of account{plan.share > 100 ? ', needs borrowing' : ''}
@@ -133,12 +130,11 @@ export default function RiskPlanner({ data }) {
       </div>
 
       <div className="space-y-1 text-xs text-gray-400">
-        {riskAmount != null && <p>Reaching any of these stops loses about {formatPrice(riskAmount, 100)}.</p>}
         <p>
           Stops are set from closing prices. Prices can pass them during the day or jump past them
           overnight, so a loss can be larger than planned. Educational estimate, not advice.
         </p>
       </div>
-    </div>
+    </Reveal>
   )
 }

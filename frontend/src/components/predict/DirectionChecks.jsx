@@ -1,5 +1,9 @@
 /** Direction calls, shown only where the model beat plain guessing on unseen prices. */
 import { CheckCircle2, EyeOff, HelpCircle, TrendingDown, TrendingUp } from 'lucide-react'
+import { motion } from 'motion/react'
+import { EASE } from '../../lib/motion'
+import { Reveal } from '../motion/Reveal'
+import { SkeletonCard } from '../ui/Skeleton'
 
 const STATUS = {
   passed: { icon: CheckCircle2, text: 'Passed its test', tone: 'text-emerald-300' },
@@ -25,9 +29,33 @@ export function scoreLine(check) {
   return `Right ${check.accuracy_pct}% of ${check.tests} unseen tests; ${check.baseline} was right ${check.baseline_pct}%.`
 }
 
+/** The model's score beside plain guessing. The scale starts at 40% and ends at 60%, and says so. */
+function ScoreBars({ check }) {
+  const place = (value) => Math.max(0, Math.min(1, (value - 40) / 20))
+  const rows = [['This model', check.accuracy_pct, 'bg-ember-500'], ['Plain guessing', check.baseline_pct, 'bg-parchment-faint']]
+  return (
+    <div className="space-y-1.5 py-1">
+      {rows.map(([label, value, tone]) => (
+        <div key={label} className="grid grid-cols-[6.5rem_1fr_3rem] items-center gap-2 text-xs">
+          <span className="text-parchment-muted">{label}</span>
+          <span className="h-2 overflow-hidden bg-surface-hover" aria-hidden="true">
+            <motion.span
+              className={`block h-full origin-left ${tone}`}
+              initial={{ scaleX: 0 }} whileInView={{ scaleX: place(value) }} viewport={{ once: true }}
+              transition={{ duration: 0.8, ease: EASE }}
+            />
+          </span>
+          <span className="text-right font-mono text-parchment-dim">{value}%</span>
+        </div>
+      ))}
+      <p className="text-[10px] text-parchment-faint">Bars run from 40% to 60%.</p>
+    </div>
+  )
+}
+
 function ModelCard({ title, horizon, check, children }) {
   return (
-    <div className="space-y-2 rounded-xl bg-surface-hover px-4 py-4">
+    <div className="panel-hover space-y-2 px-4 py-4">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-sm font-semibold text-white">{title}</p>
@@ -36,6 +64,7 @@ function ModelCard({ title, horizon, check, children }) {
         <CheckBadge check={check} />
       </div>
       {children}
+      {check?.accuracy_pct != null && check.baseline_pct != null && <ScoreBars check={check} />}
       <p className="text-xs text-gray-400">{scoreLine(check)}</p>
       {check?.accuracy_pct != null && <p className="text-xs text-gray-400">{check.reason}</p>}
     </div>
@@ -44,14 +73,14 @@ function ModelCard({ title, horizon, check, children }) {
 
 export default function DirectionChecks({ data, error }) {
   if (!data) {
-    return <div className="card text-sm text-gray-400">{error || 'Checking the direction models…'}</div>
+    return error ? <div className="card text-sm text-parchment-muted">{error}</div> : <SkeletonCard lines={3} />
   }
   const { trend, next_day: nextDay } = data
   const TrendIcon = trend.direction === 'down' ? TrendingDown : TrendingUp
   const checkedAt = trend.check.checked_at ?? nextDay.check.checked_at
 
   return (
-    <div className="card space-y-4">
+    <Reveal className="card space-y-4">
       <div>
         <h2 className="text-lg font-semibold text-white">Which way?</h2>
         <p className="mt-1 text-sm text-gray-400">
@@ -78,6 +107,6 @@ export default function DirectionChecks({ data, error }) {
         </ModelCard>
       </div>
       {checkedAt && <p className="text-xs text-gray-400">Last tested {new Date(checkedAt + 'Z').toLocaleString()}.</p>}
-    </div>
+    </Reveal>
   )
 }
