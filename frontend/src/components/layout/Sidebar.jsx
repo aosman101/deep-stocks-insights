@@ -1,34 +1,36 @@
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
-import {
-  Home,
-  TrendingUp,
-  LineChart,
-  GitCompare,
-  Sparkles,
-  BookOpen,
-  ShieldCheck,
-  LogOut,
-  User,
-  X,
-  Bot,
-  Briefcase,
-  Globe,
-} from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
+import { LogOut, User, X } from 'lucide-react'
+import { ADMIN_ITEM, NAV_ITEMS } from '../../lib/siteMap'
+import { SPRING } from '../../lib/motion'
 
-const NAV_ITEMS = [
-  { to: '/',              label: 'Home',            icon: Home       },
-  { to: '/predict',       label: 'Predict',         icon: TrendingUp },
-  { to: '/graph-analysis',label: 'Graph Analysis',  icon: LineChart  },
-  { to: '/comparison',    label: 'Comparison',      icon: GitCompare },
-  { to: '/ai-insights',   label: 'AI Insights',     icon: Sparkles   },
-  { to: '/agent',         label: 'Agent Desk',      icon: Bot        },
-  { to: '/world',         label: 'World & Geopolitics', icon: Globe },
-  { to: '/income',        label: 'Online Income',   icon: Briefcase  },
-  { to: '/learn',         label: 'Learn & Markets', icon: BookOpen   },
-]
-
-const ADMIN_ITEM = { to: '/admin', label: 'Admin', icon: ShieldCheck }
+function NavItem({ to, label, icon: Icon, onClick }) {
+  return (
+    <NavLink
+      to={to}
+      end={to === '/'}
+      onClick={onClick}
+      className={({ isActive }) =>
+        `group relative flex items-center gap-3 px-3 py-2.5 text-[13px] transition-colors duration-200 ${
+          isActive ? 'text-parchment' : 'text-parchment-dim hover:text-parchment'
+        }`
+      }
+    >
+      {({ isActive }) => (
+        <>
+          {isActive
+            ? <motion.span layoutId="nav-active" transition={SPRING} className="absolute inset-0 border-l-2 border-ember-500 bg-ember-500/10" />
+            : <span className="absolute inset-0 origin-left scale-x-0 bg-surface-hover/60 transition-transform duration-300 ease-out group-hover:scale-x-100" />}
+          <Icon className={`relative h-4 w-4 flex-shrink-0 transition-all duration-200 group-hover:scale-110 ${
+            isActive ? 'text-ember-500' : 'text-parchment-muted group-hover:text-ember-400'
+          }`} />
+          <span className="relative flex-1 font-medium tracking-tight transition-transform duration-200 group-hover:translate-x-0.5">{label}</span>
+        </>
+      )}
+    </NavLink>
+  )
+}
 
 export default function Sidebar({ open, onClose }) {
   const { user, logout } = useAuth()
@@ -46,25 +48,30 @@ export default function Sidebar({ open, onClose }) {
   return (
     <>
       {/* Mobile backdrop */}
-      {open && (
-        <div
-          className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm lg:hidden"
-          onClick={onClose}
-        />
-      )}
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm lg:hidden"
+            onClick={onClose}
+          />
+        )}
+      </AnimatePresence>
 
       {/* Sidebar */}
       <aside className={`
         fixed inset-y-0 left-0 z-50 w-60 bg-surface-card/85 backdrop-blur-md
         border-r border-surface-border flex flex-col
-        transform transition-transform duration-300 ease-out
+        transform transition-[transform,visibility] duration-300 ease-out
         lg:relative lg:translate-x-0 lg:z-auto
-        ${open ? 'translate-x-0' : '-translate-x-full'}
+        ${open ? 'visible translate-x-0' : 'invisible -translate-x-full lg:visible'}
       `}>
         {/* Masthead */}
         <div className="relative px-5 pt-6 pb-5 border-b border-surface-border">
           <button
             onClick={onClose}
+            aria-label="Close menu"
             className="absolute right-3 top-3 lg:hidden p-1 text-parchment-muted hover:text-parchment"
           >
             <X className="w-4 h-4" />
@@ -98,57 +105,14 @@ export default function Sidebar({ open, onClose }) {
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 px-3 py-5 space-y-0.5 overflow-y-auto">
+        <nav aria-label="Main" className="flex-1 px-3 py-5 space-y-0.5 overflow-y-auto">
           <div className="eyebrow px-3 pb-3">Navigation</div>
-          {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={to === '/'}
-              onClick={handleNav}
-              className={({ isActive }) =>
-                `group relative flex items-center gap-3 px-3 py-2.5 text-[13px] transition-all duration-200 ${
-                  isActive
-                    ? 'text-parchment bg-ember-500/5 border-l-2 border-ember-500 pl-[10px]'
-                    : 'text-parchment-dim border-l-2 border-transparent hover:text-parchment hover:bg-surface-hover/50 hover:border-surface-ring pl-[10px]'
-                }`
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <Icon className={`w-4 h-4 flex-shrink-0 transition-colors ${
-                    isActive ? 'text-ember-500' : 'text-parchment-muted group-hover:text-parchment-dim'
-                  }`} />
-                  <span className="font-medium tracking-tight flex-1">{label}</span>
-                  {isActive && <span className="font-mono text-[9px] text-ember-500">●</span>}
-                </>
-              )}
-            </NavLink>
-          ))}
+          {NAV_ITEMS.map((item) => <NavItem key={item.to} {...item} onClick={handleNav} />)}
 
           {user?.role === 'admin' && (
             <>
               <div className="eyebrow px-3 pb-3 pt-6">Restricted</div>
-              <NavLink
-                to={ADMIN_ITEM.to}
-                onClick={handleNav}
-                className={({ isActive }) =>
-                  `group relative flex items-center gap-3 px-3 py-2.5 text-[13px] transition-all duration-200 ${
-                    isActive
-                      ? 'text-parchment bg-ember-600/5 border-l-2 border-ember-600 pl-[10px]'
-                      : 'text-parchment-dim border-l-2 border-transparent hover:text-parchment hover:bg-surface-hover/50 hover:border-surface-ring pl-[10px]'
-                  }`
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    <ADMIN_ITEM.icon className={`w-4 h-4 flex-shrink-0 ${
-                      isActive ? 'text-ember-600' : 'text-parchment-muted'
-                    }`} />
-                    <span className="font-medium tracking-tight flex-1">{ADMIN_ITEM.label}</span>
-                  </>
-                )}
-              </NavLink>
+              <NavItem {...ADMIN_ITEM} onClick={handleNav} />
             </>
           )}
         </nav>

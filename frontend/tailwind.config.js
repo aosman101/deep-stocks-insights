@@ -1,3 +1,5 @@
+import palette from 'tailwindcss/colors'
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{js,jsx,ts,tsx}'],
@@ -18,8 +20,12 @@ export default {
           DEFAULT: '#e4e4e7',   // primary text (zinc-200)
           dim:     '#d4d4d8',   // dimmed (zinc-300)
           muted:   '#a1a1aa',   // muted (zinc-400)
-          faint:   '#71717a',   // faint (zinc-500)
+          faint:   '#8a8a94',   // faint, still readable on cards
         },
+        // One neutral and one green across every page. The two faint greys are lifted
+        // so small text stays readable on dark cards.
+        gray:  { ...palette.zinc, 500: '#8e8e98', 600: '#83838d' },
+        green: palette.emerald,
         // Backwards-compat aliases (existing pages use these)
         accent: {
           blue:   '#10b981',    // remapped to emerald for legacy refs
@@ -51,6 +57,8 @@ export default {
         bull: '#10b981',        // emerald
         bear: '#ef4444',        // rose
       },
+      // Square corners everywhere; `rounded-full` still gives circles.
+      borderRadius: { DEFAULT: '1px', md: '2px', lg: '2px', xl: '2px', '2xl': '2px', '3xl': '2px' },
       fontFamily: {
         // Editorial display — dramatic at large sizes
         display: ['Fraunces', 'Georgia', 'serif'],
@@ -92,6 +100,8 @@ export default {
         'shimmer':     'shimmer 2.2s ease-in-out infinite',
         'blink':       'blink 1.2s steps(2, start) infinite',
         'ticker-up':   'ticker-up 0.5s cubic-bezier(0.22, 1, 0.36, 1)',
+        'slide-up':    'rise 0.35s cubic-bezier(0.22, 1, 0.36, 1) both',
+        'flash':       'flash 1.1s ease-out both',
         'glow-pulse':  'glow-pulse 3.5s ease-in-out infinite',
       },
       keyframes: {
@@ -111,6 +121,11 @@ export default {
         shimmer: {
           '0%, 100%': { opacity: 0.5 },
           '50%':      { opacity: 1 },
+        },
+        flash: {
+          '0%':   { opacity: 0 },
+          '12%':  { opacity: 1 },
+          '100%': { opacity: 0 },
         },
         blink: {
           '50%': { opacity: 0 },

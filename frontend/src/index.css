@@ -12,7 +12,7 @@
     --ink:        #e4e4e7;
     --ink-dim:    #d4d4d8;
     --ink-muted:  #a1a1aa;
-    --ink-faint:  #71717a;
+    --ink-faint:  #8a8a94;
     --bg:         #0a0a0b;
     --bg-card:    #18181b;
     --bg-hover:   #27272a;
@@ -45,6 +45,10 @@
       radial-gradient(ellipse 50% 40% at 50% 50%, rgba(24, 24, 27, 0.5), transparent 70%);
     background-attachment: fixed;
   }
+
+  /* A clear outline for anyone using the keyboard */
+  :focus-visible { outline: 2px solid var(--ember-hot); outline-offset: 2px; }
+  .input:focus-visible { outline: none; }
 
   /* Selection */
   ::selection { background: rgba(16, 185, 129, 0.35); color: var(--ink); }
@@ -128,17 +132,72 @@
     transform: translateY(-2px);
   }
 
+  /* A soft glow that follows the cursor; see lib/spotlight.js */
+  .spotlight { position: relative; }
+  .spotlight::after {
+    content: '';
+    position: absolute; inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s;
+    background: radial-gradient(260px circle at var(--x, 50%) var(--y, 50%), rgba(52, 211, 153, 0.13), transparent 70%);
+  }
+  .spotlight:hover::after, .spotlight:focus-visible::after { opacity: 1; }
+
+  /* Placeholder shown while data loads */
+  .skeleton {
+    background: linear-gradient(100deg, rgba(63,63,70,0.35) 30%, rgba(113,113,122,0.35) 50%, rgba(63,63,70,0.35) 70%);
+    background-size: 220% 100%;
+    animation: skeleton 1.5s ease-in-out infinite;
+  }
+
+  /* Small panel inside a card */
+  .panel { @apply border border-surface-border bg-surface-deep/40 transition-colors duration-200; }
+  .panel-hover { @apply panel hover:border-surface-ring hover:bg-surface-hover/50; }
+
+  .icon-btn {
+    @apply inline-flex items-center justify-center border border-transparent p-2 text-parchment-muted
+           transition-colors duration-200 hover:border-surface-border hover:bg-surface-hover hover:text-parchment;
+  }
+
+  /* Slider: the filled part comes from --filled, set by SliderField */
+  .slider {
+    -webkit-appearance: none; appearance: none;
+    display: block; width: 100%; height: 20px;
+    background: transparent; cursor: pointer;
+  }
+  .slider::-webkit-slider-runnable-track {
+    height: 3px;
+    background: linear-gradient(90deg, var(--ember) var(--filled, 0%), var(--border-lit) var(--filled, 0%));
+  }
+  .slider::-moz-range-track { height: 3px; background: var(--border-lit); }
+  .slider::-moz-range-progress { height: 3px; background: var(--ember); }
+  .slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px; margin-top: -5.5px;
+    background: var(--ember); border: 2px solid #0a0a0b;
+    box-shadow: 0 0 0 1px var(--ember);
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .slider::-moz-range-thumb {
+    width: 10px; height: 10px; border-radius: 0;
+    background: var(--ember); border: 2px solid #0a0a0b;
+    box-shadow: 0 0 0 1px var(--ember);
+  }
+  .slider:hover::-webkit-slider-thumb { box-shadow: 0 0 0 1px var(--ember), 0 0 0 6px rgba(16, 185, 129, 0.18); }
+  .slider:active::-webkit-slider-thumb { transform: scale(1.2); }
+
   /* Buttons — sharp editorial buttons */
   .btn {
     @apply inline-flex items-center justify-center gap-2 rounded-none px-4 py-2.5
-           text-[13px] font-medium tracking-wide transition-all duration-200
+           text-[13px] font-medium tracking-wide transition-all duration-200 active:scale-[0.97]
            focus:outline-none focus:ring-2 focus:ring-offset-2
            focus:ring-offset-surface disabled:opacity-40 disabled:cursor-not-allowed;
     font-feature-settings: "ss01";
   }
   .btn-primary {
-    @apply btn text-white bg-ember-500 border border-ember-500
-           hover:bg-ember-600 hover:border-ember-600
+    @apply btn text-surface font-semibold bg-ember-500 border border-ember-500
+           hover:bg-ember-400 hover:border-ember-400
            focus:ring-ember-500 relative overflow-hidden;
     box-shadow:
       0 0 0 1px rgba(16, 185, 129, 0.35),
@@ -213,6 +272,14 @@
     opacity: 0.65;
   }
 
+  /* Slow green light behind every page */
+  .ambient {
+    background-image:
+      radial-gradient(ellipse 55% 45% at 8% 0%, rgba(16, 185, 129, 0.13), transparent 60%),
+      radial-gradient(ellipse 65% 55% at 100% 100%, rgba(16, 185, 129, 0.08), transparent 62%);
+    animation: ambient 14s ease-in-out infinite alternate;
+  }
+
   /* Scan-line texture for terminal panels */
   .scanlines {
     background-image: repeating-linear-gradient(
@@ -237,11 +304,10 @@
   }
   .marquee-track {
     display: inline-flex;
-    gap: 3rem;
     white-space: nowrap;
-    padding-right: 3rem;
     will-change: transform;
   }
+  .marquee:hover .marquee-track, .marquee:focus-within .marquee-track { animation-play-state: paused; }
 
   /* Blinking terminal caret */
   .caret::after {
@@ -333,6 +399,9 @@
 .text-accent-green { color: var(--bull) !important; }
 .text-accent-red { color: var(--bear) !important; }
 
+@keyframes ambient { from { opacity: 0.65; } to { opacity: 1; } }
+@keyframes skeleton { from { background-position: 180% 0; } to { background-position: -40% 0; } }
+
 /* Accessibility: reduce motion */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -340,4 +409,7 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+  .marquee { overflow-x: auto; }
+  .marquee-track { animation: none !important; }
+  .marquee-copy { display: none !important; }
 }

@@ -11,12 +11,18 @@ export default defineConfig({
       '/ws':     { target: 'ws://localhost:8000',   ws: true },
     },
   },
+  test: {
+    environment: 'jsdom',
+    globals: true,
+    setupFiles: './src/test/setup.js',
+  },
   build: {
     rollupOptions: {
       output: {
         manualChunks: {
           vendor: ['react', 'react-dom', 'react-router-dom'],
           charts: ['recharts'],
+          motion: ['motion/react'],
         },
       },
     },

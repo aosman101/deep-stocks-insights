@@ -1,7 +1,10 @@
 import { useState, useEffect } from 'react'
 import { useWebSocket } from '../../hooks/useWebSocket'
-import { Menu, Radio, Clock } from 'lucide-react'
+import { Menu, Radio, Clock, Search } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { marketApi } from '../../services/api'
+import AnimatedNumber from '../motion/AnimatedNumber'
+import PriceFlash from '../motion/PriceFlash'
 
 function PriceTicker({ asset, label, quote }) {
   const realtimeEnabled = asset === 'BTC' || asset === 'GOLD'
@@ -13,15 +16,19 @@ function PriceTicker({ asset, label, quote }) {
   const digits    = price !== null && price < 10 ? 4 : 2
 
   return (
-    <div className="group flex items-center gap-2.5 pr-5 border-r border-surface-border last:border-r-0">
-      <div className="font-mono text-[9px] uppercase tracking-[0.2em] text-parchment-faint">
+    <Link
+      to={`/graph-analysis?asset=${asset}`}
+      title={`Open the ${asset} chart`}
+      className="group flex items-center gap-2.5 border-r border-surface-border py-1 pr-5 last:border-r-0"
+    >
+      <div className="font-mono text-[9px] uppercase tracking-[0.2em] text-parchment-faint transition-colors group-hover:text-ember-400">
         {label}
       </div>
       {price !== null ? (
         <>
-          <span className="font-mono text-[13px] tabular-nums text-parchment">
-            {price.toLocaleString('en-US', { maximumFractionDigits: digits })}
-          </span>
+          <PriceFlash value={price} className="font-mono text-[13px] tabular-nums text-parchment">
+            <AnimatedNumber value={price} format={(value) => value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })} />
+          </PriceFlash>
           {changePct !== null && (
             <span className={`font-mono text-[11px] tabular-nums hidden md:inline ${
               isUp ? 'text-bull' : 'text-bear'
@@ -40,11 +47,11 @@ function PriceTicker({ asset, label, quote }) {
           ──
         </span>
       )}
-    </div>
+    </Link>
   )
 }
 
-export default function Navbar({ onMenuToggle }) {
+export default function Navbar({ onMenuToggle, onSearch }) {
   const [lastRefresh, setLastRefresh] = useState(null)
   const [quotes, setQuotes] = useState({})
 
@@ -90,6 +97,7 @@ export default function Navbar({ onMenuToggle }) {
         <div className="flex items-center gap-5 min-w-0">
           <button
             onClick={onMenuToggle}
+            aria-label="Open menu"
             className="lg:hidden p-1.5 text-parchment-muted hover:text-parchment transition-colors"
           >
             <Menu className="w-5 h-5" />
@@ -109,13 +117,23 @@ export default function Navbar({ onMenuToggle }) {
           </div>
         </div>
 
-        <div className="hidden sm:flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.18em] text-parchment-muted">
+        <div className="flex items-center gap-5">
+        <button
+          type="button" onClick={onSearch} aria-label="Search pages and assets" aria-keyshortcuts="Control+K"
+          className="group flex items-center gap-2.5 border border-surface-border bg-surface-deep/50 px-3 py-1.5 text-xs text-parchment-muted transition-colors hover:border-ember-500/50 hover:text-parchment"
+        >
+          <Search className="h-3.5 w-3.5 transition-colors group-hover:text-ember-400" />
+          <span className="hidden md:inline">Search</span>
+          <kbd className="hidden border border-surface-border px-1.5 text-[10px] text-parchment-faint md:inline">Ctrl K</kbd>
+        </button>
+        <div className="hidden lg:flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.18em] text-parchment-muted">
           <Clock className="w-3 h-3" />
           <span className="hidden md:inline">Updated</span>
           <span className="text-parchment">
             {lastRefresh ? lastRefresh.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '──'}
           </span>
           <span className="h-1 w-1 rounded-full bg-bull animate-pulse" />
+        </div>
         </div>
       </div>
     </header>

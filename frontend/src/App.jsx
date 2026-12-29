@@ -2,6 +2,7 @@ import { Suspense, lazy } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useAuth } from './context/AuthContext'
 import AppShell from './components/layout/AppShell'
+import { MotionConfig } from 'motion/react'
 import LoadingSpinner from './components/ui/LoadingSpinner'
 
 const LoginPage = lazy(() => import('./pages/LoginPage'))
@@ -42,6 +43,7 @@ export default function App() {
   }
 
   return (
+    <MotionConfig reducedMotion="user">
     <Suspense fallback={(
       <div className="min-h-screen bg-surface flex items-center justify-center">
         <LoadingSpinner size="lg" />
@@ -82,5 +84,6 @@ export default function App() {
       <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Suspense>
+    </MotionConfig>
   )
 }

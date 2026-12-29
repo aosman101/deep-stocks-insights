@@ -1,44 +1,63 @@
-import { useState } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
+import { motion } from 'motion/react'
 import Sidebar from './Sidebar'
 import Navbar from './Navbar'
+import CommandPalette from './CommandPalette'
 import PageErrorBoundary from './PageErrorBoundary'
+import { PageSkeleton } from '../ui/Skeleton'
+import { EASE } from '../../lib/motion'
 
 export default function AppShell() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
   const { pathname } = useLocation()
+  const main = useRef(null)
+
+  useEffect(() => {
+    const onKey = (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setSearchOpen((open) => !open)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  useEffect(() => { if (main.current) main.current.scrollTop = 0 }, [pathname])
+  const closeSearch = useCallback(() => setSearchOpen(false), [])
 
   return (
-    <div className="relative flex h-screen bg-surface overflow-hidden">
-      {/* Fixed grain overlay — covers entire viewport */}
+    <div className="relative flex h-screen overflow-hidden bg-surface">
+      <a href="#main" className="sr-only z-[99] bg-ember-500 px-4 py-2 text-sm font-semibold text-surface focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
+        Skip to content
+      </a>
       <div className="grain-overlay" />
+      <div className="ambient pointer-events-none fixed inset-0 z-0" />
+      <div className="scanlines pointer-events-none fixed inset-0 z-0" />
 
-      {/* Ambient cobalt gradient — subtle, fixed */}
-      <div
-        className="pointer-events-none fixed inset-0 z-0"
-        style={{
-          backgroundImage:
-            'radial-gradient(ellipse 55% 45% at 8% 0%, rgba(59,130,246,0.16), transparent 60%), radial-gradient(ellipse 65% 55% at 100% 100%, rgba(37,99,235,0.12), transparent 62%), radial-gradient(ellipse 40% 30% at 50% 40%, rgba(96,165,250,0.05), transparent 70%)',
-        }}
-      />
-
-      {/* Scan lines — very subtle, fixed */}
-      <div className="pointer-events-none fixed inset-0 z-0 scanlines" />
-
-      <div className="relative z-10 flex w-full h-full">
+      <div className="relative z-10 flex h-full w-full">
         <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-        <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
-          <Navbar onMenuToggle={() => setSidebarOpen(true)} />
-          <main className="flex-1 overflow-y-auto px-4 py-6 sm:px-8 lg:px-10 lg:py-8">
-            <div className="animate-fade-in">
-              <PageErrorBoundary key={pathname}>
-                <Outlet />
-              </PageErrorBoundary>
-            </div>
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+          <Navbar onMenuToggle={() => setSidebarOpen(true)} onSearch={() => setSearchOpen(true)} />
+          <main id="main" ref={main} tabIndex={-1} className="flex-1 overflow-y-auto px-4 py-6 focus-visible:outline-none sm:px-8 lg:px-10 lg:py-8">
+            <PageErrorBoundary key={pathname}>
+              <Suspense fallback={<PageSkeleton />}>
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.35, ease: EASE }}
+                >
+                  <Outlet />
+                </motion.div>
+              </Suspense>
+            </PageErrorBoundary>
           </main>
         </div>
       </div>
+      <CommandPalette open={searchOpen} onClose={closeSearch} />
     </div>
   )
 }
