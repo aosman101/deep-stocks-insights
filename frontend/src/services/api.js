@@ -23,28 +23,45 @@ api.interceptors.response.use(
   }
 )
 
-// ── Response cache (deduplicates rapid/repeated GET requests) ──
+// ── Response cache ──
+// Answers under 30 seconds old are reused as they are. Older ones are fetched again, but the
+// request carries the saved answer as `.last`, so a page can show it meanwhile (showLatest).
 const _cache = new Map()
-const CACHE_TTL = 30_000 // 30 seconds
+const FRESH_MS = 30_000
+const KEEP_MS = 30 * 60_000
+const MAX_SAVED = 80
 
-function cachedGet(url, config) {
+export function cachedGet(url, config) {
   const key = url + (config?.params ? JSON.stringify(config.params) : '')
-  const entry = _cache.get(key)
-  if (entry && Date.now() < entry.expiry) return Promise.resolve(entry.data)
+  let entry = _cache.get(key)
+  if (!entry) {
+    entry = {}
+    _cache.set(key, entry)
+    if (_cache.size > MAX_SAVED) _cache.delete(_cache.keys().next().value)
+  }
 
-  // Deduplicate in-flight requests to the same key
-  if (entry?.pending) return entry.pending
+  const age = entry.saved ? Date.now() - entry.saved.receivedAt : Infinity
+  if (!entry.pending && age >= FRESH_MS) {
+    entry.pending = api.get(url, config).then(res => {
+      res.receivedAt = Date.now()
+      entry.saved = res
+      return res
+    }).finally(() => { entry.pending = null })
+  }
+  const request = entry.pending ?? Promise.resolve(entry.saved)
+  request.last = age < KEEP_MS ? entry.saved : undefined
+  return request
+}
 
-  const pending = api.get(url, config).then(res => {
-    _cache.set(key, { data: res, expiry: Date.now() + CACHE_TTL })
+/** Later visits must not see an answer that has just been replaced. */
+function freshGet(url, config) {
+  const entry = {}
+  _cache.set(url, entry)
+  return api.get(url, config).then(res => {
+    res.receivedAt = Date.now()
+    entry.saved = res
     return res
-  }).catch(err => {
-    _cache.delete(key)
-    throw err
   })
-
-  _cache.set(key, { pending })
-  return pending
 }
 
 export default api
@@ -68,8 +85,7 @@ export const predictionsApi = {
   getWorkspace:   (asset, force)    => {
     const url = `/api/predictions/${asset}/workspace`
     if (!force) return cachedGet(url, { timeout: LONG_TIMEOUT })
-    _cache.delete(url)   // later visits must not see the forecast this one replaces
-    return api.get(url, { params: { force_refresh: true }, timeout: LONG_TIMEOUT })
+    return freshGet(url, { params: { force_refresh: true }, timeout: LONG_TIMEOUT })
   },
   getHistory:     (asset, limit)    => cachedGet(`/api/predictions/${asset}/history`, { params: { limit } }),
   getPerformance: (asset)           => cachedGet(`/api/predictions/performance/${asset}`),

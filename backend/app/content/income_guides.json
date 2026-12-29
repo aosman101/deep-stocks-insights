@@ -1,52 +1,227 @@
 {
- "checked_on": "2026-12-17",
- "note": "Start cost, speed and effort are general judgements, not measured figures. Facts with a source were checked on the date shown. Rules differ by country. Educational information, not financial, tax or legal advice.",
+ "checked_on": "2026-12-29",
+ "note": "Start cost, speed, effort, strategies and plans are general judgements, not measured figures or promises of income. Facts with a source were checked on the date shown, except for the pages of the US FTC (17 December 2026). Rules differ by country; those marked UK apply only there. Educational information, not financial, tax or legal advice.",
  "guides": [
   {
-   "key": "freelancing",
-   "name": "Freelancing",
-   "group": "Sell a skill",
-   "summary": "Get paid for work you can already do: writing, design, video editing, coding, admin, tutoring.",
-   "start_cost": "Low",
-   "first_income": "Fastest",
-   "effort": "Steady client work",
-   "good_for": "Anyone with a usable skill who needs income soon. It can fund the slower ideas below.",
+   "key": "shopify-brand",
+   "name": "Shopify store",
+   "group": "Sell products",
+   "summary": "Sell something you make, brand or stock yourself, from your own website.",
+   "start_cost": "Medium",
+   "first_income": "Medium",
+   "effort": "Product, customer service and marketing",
+   "good_for": "People with a product idea others cannot copy in a day.",
    "risks": [
-    "Income stops when you stop working",
-    "Finding the first few clients is the hard part",
-    "Marketplaces take a fee from each job, so check it first"
+    "Stock ties up money",
+    "Advertising can cost more than the profit on each order",
+    "Tax, returns and safety rules apply from the first sale"
    ],
    "first_steps": [
-    "Pick one service and one type of customer",
-    "Make two or three samples, even unpaid ones for yourself",
-    "Contact 10 potential clients a week and track the replies",
-    "Raise your price after each few good reviews"
+    "Choose one product for one kind of customer",
+    "Prove people will pay with pre-orders or a small batch",
+    "Work out the profit per order in the calculator before you build anything",
+    "Start the free trial only when your product, photos and prices are ready",
+    "Win the first 20 customers by hand before paying for adverts"
    ],
-   "facts": [],
-   "calculator": "service"
-  },
-  {
-   "key": "ai-automation",
-   "name": "AI and automation services",
-   "group": "Sell a skill",
-   "summary": "Set up chatbots, document handling, reports or workflows for small businesses.",
-   "start_cost": "Low",
-   "first_income": "Fast",
-   "effort": "Project work and support",
-   "good_for": "People comfortable with software. Your own site and agent already show what you can build.",
-   "risks": [
-    "Clients pay for solved problems, not for AI itself",
-    "You are responsible for mistakes and for customers' data",
-    "Tools change quickly"
+   "facts": [
+    {
+     "text": "Basic costs £25 a month, or £19 a month paid yearly. New shops currently get 3 days free, then pay £1 a month for 3 months. Offers change, so check before you start.",
+     "source": "Shopify UK pricing",
+     "url": "https://www.shopify.com/uk/pricing"
+    },
+    {
+     "text": "On Basic, UK online card payments cost 2% + 25p. Using another payment provider adds a 2% fee.",
+     "source": "Shopify UK pricing",
+     "url": "https://www.shopify.com/uk/pricing"
+    },
+    {
+     "text": "Phones bring a median 66% of visits to Shopify stores.",
+     "source": "Shopify, quoting Littledata",
+     "url": "https://www.shopify.com/blog/ecommerce-benchmarks"
+    },
+    {
+     "text": "Apart from people just browsing, US shoppers’ top reasons for leaving a checkout include extra costs (40%), slow delivery (20%), not trusting the site with card details (19%) and being made to create an account (18%).",
+     "source": "Baymard Institute",
+     "url": "https://baymard.com/lists/cart-abandonment-rate"
+    },
+    {
+     "text": "Among more than 110,000 Klaviyo customers, abandoned cart emails earn more per person than any other automatic email. Klaviyo sells email software.",
+     "source": "Klaviyo",
+     "url": "https://www.klaviyo.com/marketing-resources/abandoned-cart-benchmarks"
+    },
+    {
+     "text": "Google can show your products for free in Search, Images, the Shopping tab and YouTube.",
+     "source": "Google Merchant Center",
+     "url": "https://support.google.com/merchants/answer/9826670?hl=en"
+    },
+    {
+     "text": "UK: customers can cancel up to 14 days after delivery without giving a reason. If you don’t tell them so, they can cancel at any time in the next 12 months. Personalised items are treated differently.",
+     "source": "GOV.UK",
+     "url": "https://www.gov.uk/online-and-distance-selling-for-businesses/cancellations-returns-and-refunds"
+    },
+    {
+     "text": "UK: show your business name, address, contact details and the full price with tax and delivery before the order. Deliver within 30 days unless the customer agrees otherwise.",
+     "source": "GOV.UK",
+     "url": "https://www.gov.uk/online-and-distance-selling-for-businesses/cancellations-returns-and-refunds"
+    },
+    {
+     "text": "UK: you are responsible for the safety of products you make, import or sell.",
+     "source": "GOV.UK",
+     "url": "https://www.gov.uk/guidance/product-safety-advice-for-businesses"
+    },
+    {
+     "text": "UK: register as a sole trader once you earn more than £1,000 from trading in a tax year.",
+     "source": "GOV.UK",
+     "url": "https://www.gov.uk/become-sole-trader"
+    },
+    {
+     "text": "UK: register for VAT when taxable sales over the last 12 months pass £90,000.",
+     "source": "GOV.UK",
+     "url": "https://www.gov.uk/register-for-vat"
+    },
+    {
+     "text": "UK: get permission before sending customers offers by email, and make it easy to stop.",
+     "source": "GOV.UK",
+     "url": "https://www.gov.uk/marketing-advertising-law/direct-marketing"
+    },
+    {
+     "text": "UK: the rules on fake and misleading reviews changed in April 2025. Read the short guide before showing reviews.",
+     "source": "Competition and Markets Authority",
+     "url": "https://www.gov.uk/government/publications/fake-reviews-cma208"
+    }
    ],
-   "first_steps": [
-    "Choose one repetitive task in one industry",
-    "Build a working demo",
-    "Offer a fixed-price trial to three businesses",
-    "Add a monthly support fee once it runs reliably"
+   "calculator": "store",
+   "strategies": [
+    {
+     "title": "Start with one product for one kind of person",
+     "text": "A shop with one clear offer is easier to explain, photograph and advertise than one with fifty items. Finish this sentence first: “This helps ___ to ___ without ___.” Add a second product when buyers of the first ask for it."
+    },
+    {
+     "title": "Prove demand before buying stock",
+     "text": "Show the product to 20 people who fit your customer and ask them to pre-order, not whether they like it. Take pre-orders only with a clear delivery date you can meet, and refund everyone if you decide not to go ahead."
+    },
+    {
+     "title": "Set the price from the profit backwards",
+     "text": "Take off the product, packaging, postage, card fee, refunds and VAT if you are registered. What is left must cover advertising and still pay you. If a fair price leaves too little, change the product or sell it in a set; don’t hope for more orders."
+    },
+    {
+     "title": "Make the product page answer every question",
+     "text": "Show the product being used, its size next to something familiar, what is in the box, the delivery date, the returns policy and real reviews. Read the page on a phone, because that is where most visitors will be."
+    },
+    {
+     "title": "Show the full cost early and let people buy as guests",
+     "text": "Unexpected costs and forced accounts are two of the main reasons people leave. Put delivery cost and time on the product page, and keep the checkout short."
+    },
+    {
+     "title": "Win the first 20 customers by hand",
+     "text": "Message people you know who fit, join the communities your customer already uses, sell at a local market and send samples to a few small creators. You will hear the objections that your product page needs to answer."
+    },
+    {
+     "title": "Use videos as free advertising",
+     "text": "Film how it is made, what problem it solves and customers using it. One product can give you a month of short videos, and the best of them later make your best adverts. This is where a YouTube channel and a shop help each other."
+    },
+    {
+     "title": "Set up three emails before launch",
+     "text": "A welcome email for new subscribers, a reminder for abandoned checkouts, and a message after delivery asking for a review. They keep working while you do other things."
+    },
+    {
+     "title": "Raise the value of each order",
+     "text": "Offer a set, a refill or a matching item, and put free delivery slightly above your usual order value. A bigger basket spreads the same postage and advertising cost."
+    },
+    {
+     "title": "Pay for adverts last, with a limit",
+     "text": "Wait until visitors who arrive for free are buying. Then set a fixed test budget, know the most you can pay for each order from the calculator, and stop an advert that goes past it."
+    }
    ],
-   "facts": [],
-   "calculator": "service"
+   "plan": [
+    {
+     "when": "Week 1",
+     "title": "Decide what you sell",
+     "tasks": [
+      "Write down one customer, one problem and one product",
+      "List five competitors with their prices, delivery times and most common complaints",
+      "Put your real costs into the calculator and check there is profit left after adverts",
+      "Search the trade mark register for your shop name, and check the web address is free"
+     ]
+    },
+    {
+     "when": "Week 2",
+     "title": "Prove people will buy",
+     "tasks": [
+      "Order or make samples and use them yourself",
+      "Take at least 20 clear photos and three short videos",
+      "Ask 20 suitable people to pre-order or join a waiting list",
+      "Change the offer or the product if nobody commits"
+     ]
+    },
+    {
+     "when": "Week 3",
+     "title": "Build the shop",
+     "tasks": [
+      "Start the Shopify trial and use a free theme",
+      "Write the product page, About page, delivery page and returns policy",
+      "Add your business name, address, email and the 14-day cancellation details",
+      "Turn on Shopify Payments, guest checkout and the abandoned checkout email",
+      "Place a real test order on your phone, then refund it"
+     ]
+    },
+    {
+     "when": "Week 4",
+     "title": "Launch small",
+     "tasks": [
+      "Email the waiting list first with a small thank-you offer",
+      "Post a video every day for a week showing the product in use",
+      "Connect Google’s free product listings",
+      "Pack the first orders yourself and ask each buyer what nearly stopped them"
+     ]
+    },
+    {
+     "when": "Months 2 and 3",
+     "title": "Improve, then grow",
+     "tasks": [
+      "Fix the page using what buyers told you",
+      "Collect at least 10 honest reviews",
+      "Add a set or a refill to raise the order value",
+      "Test one advert with a fixed budget once visitors are already buying",
+      "Keep records of every sale and cost for tax"
+     ]
+    }
+   ],
+   "numbers": [
+    {
+     "name": "Visitors who buy",
+     "aim": "Average 1.3%, best fifth 2.8% or more",
+     "why": "Below 1% usually means the page, price or type of visitor is wrong. Judge it after a few hundred visits, not ten.",
+     "source": "Shopify, quoting Littledata",
+     "url": "https://www.shopify.com/blog/ecommerce-benchmarks"
+    },
+    {
+     "name": "Carts abandoned",
+     "aim": "About 70% is normal",
+     "why": "If yours is much higher, look at delivery cost and time first.",
+     "source": "Baymard Institute",
+     "url": "https://baymard.com/lists/cart-abandonment-rate"
+    },
+    {
+     "name": "Profit per order",
+     "aim": "Above zero after adverts and refunds",
+     "why": "The number that decides whether growing helps you or hurts you."
+    },
+    {
+     "name": "Advert cost per order",
+     "aim": "Below the most you can pay in the calculator",
+     "why": "Check it for each advert, not only the total."
+    },
+    {
+     "name": "Customers who buy again",
+     "aim": "Rising each month",
+     "why": "A second sale costs little to win. Compare it by the month people first bought."
+    }
+   ],
+   "pairs_with": {
+    "key": "youtube",
+    "text": "Your channel can bring visitors without paying for adverts. Link the shop in every description from the first video."
+   }
   },
   {
    "key": "youtube",
@@ -63,19 +238,25 @@
     "One platform controls your reach"
    ],
    "first_steps": [
-    "Choose one audience and one problem, not several topics",
+    "Choose one viewer and the problem you help them with",
     "Plan 20 video titles before filming the first",
-    "Publish weekly; improve the title, thumbnail and first 30 seconds each time",
-    "Add affiliate links or a small product early instead of relying on ads"
+    "Publish at a pace you can keep for a year",
+    "Improve the title, thumbnail and first 30 seconds each time",
+    "Link to your shop or a product you use from the first video, instead of waiting for ad income"
    ],
    "facts": [
     {
-     "text": "Ad revenue needs 1,000 subscribers plus 4,000 watch hours in 12 months, or 10 million Shorts views in 90 days.",
+     "text": "Until 31 January 2027, ad revenue needs 1,000 subscribers plus 4,000 watch hours in 12 months, or 10 million Shorts views in 90 days.",
      "source": "YouTube Help",
-     "url": "https://support.google.com/youtube/answer/13429240?hl=en"
+     "url": "https://support.google.com/youtube/answer/72851?hl=en"
     },
     {
-     "text": "From 1 February 2027 new channels need 8,000 watch hours, or 20 million Shorts views. Channels already in the programme keep their place, but must accept the new terms by 31 January 2027 to keep earning.",
+     "text": "From 1 February 2027 new channels need 1,000 subscribers plus 8,000 watch hours, or 20 million Shorts views. Channels already in the programme keep their place, but must accept the new terms by 31 January 2027 to keep earning.",
+     "source": "YouTube Help",
+     "url": "https://support.google.com/youtube/answer/12843009?hl=en"
+    },
+    {
+     "text": "From the same date, earning from Shorts adverts also needs 10 million Shorts views in the last 90 days, every month.",
      "source": "YouTube Help",
      "url": "https://support.google.com/youtube/answer/12843009?hl=en"
     },
@@ -85,78 +266,183 @@
      "url": "https://support.google.com/youtube/answer/13429240?hl=en"
     },
     {
+     "text": "Showing your own shop’s products under videos needs a place in the Partner Programme. A normal link in the description does not.",
+     "source": "YouTube Help",
+     "url": "https://support.google.com/youtube/answer/12257682?hl=en"
+    },
+    {
      "text": "Creators receive 55% of net ad revenue on normal videos and 45% of the revenue allocated to them on Shorts.",
      "source": "YouTube Help",
      "url": "https://support.google.com/youtube/answer/72902?hl=en"
     },
     {
+     "text": "How often you upload has no measured link with growth in views, and neither does taking a break.",
+     "source": "YouTube Help",
+     "url": "https://support.google.com/youtube/answer/141805?hl=en"
+    },
+    {
+     "text": "There is no ideal video length. Make it as long as the idea needs.",
+     "source": "YouTube Help",
+     "url": "https://support.google.com/youtube/answer/16559651?hl=en"
+    },
+    {
+     "text": "You can test up to three titles and thumbnails on long videos, but not on Shorts. A test takes up to two weeks.",
+     "source": "YouTube Help",
+     "url": "https://support.google.com/youtube/answer/16391400?hl=en"
+    },
+    {
+     "text": "A review for the Partner Programme usually takes about a month. If refused, you can appeal within 21 days or apply again after 30.",
+     "source": "YouTube Help",
+     "url": "https://support.google.com/youtube/answer/72851?hl=en"
+    },
+    {
      "text": "AI-generated content made from generic or unoriginal templates cannot be monetised. Using AI to help edit a script is allowed.",
      "source": "YouTube Help",
      "url": "https://support.google.com/youtube/answer/1311392?hl=en"
-    }
-   ],
-   "calculator": "youtube"
-  },
-  {
-   "key": "short-form",
-   "name": "Newsletter, blog or short videos",
-   "group": "Build an audience",
-   "summary": "Grow an audience around one subject, then earn from sponsors, affiliate links or your own product.",
-   "start_cost": "Low",
-   "first_income": "Slow",
-   "effort": "Regular publishing",
-   "good_for": "People who enjoy writing or quick videos more than long ones.",
-   "risks": [
-    "Search and social traffic can fall overnight",
-    "Income is very uneven between creators"
-   ],
-   "first_steps": [
-    "Pick a subject you can cover 50 times",
-    "Collect email addresses from the first day, because you own that list",
-    "Offer one small paid product once people reply to you"
-   ],
-   "facts": [
-    {
-     "text": "Affiliate links and paid mentions must be disclosed clearly, close to the link.",
-     "source": "US FTC endorsement guidance",
-     "url": "https://www.ftc.gov/business-guidance/resources/ftcs-endorsement-guides-what-people-are-asking"
-    }
-   ],
-   "calculator": "service"
-  },
-  {
-   "key": "shopify-brand",
-   "name": "Shopify store with your own product",
-   "group": "Sell products",
-   "summary": "Sell something you make, brand or stock yourself.",
-   "start_cost": "Medium",
-   "first_income": "Medium",
-   "effort": "Product, customer service and marketing",
-   "good_for": "People with a product idea others cannot copy in a day.",
-   "risks": [
-    "Stock ties up money",
-    "Advertising can cost more than the profit on each order",
-    "Tax, returns and safety rules apply from the first sale"
-   ],
-   "first_steps": [
-    "Test demand with pre-orders or a small batch",
-    "Work out the profit per order in the calculator first",
-    "Check product safety, returns and tax rules where you sell",
-    "Build repeat customers through email before raising the ad budget"
-   ],
-   "facts": [
-    {
-     "text": "Basic costs £25 a month, or £19 a month paid yearly (UK price).",
-     "source": "Shopify pricing",
-     "url": "https://www.shopify.com/pricing"
     },
     {
-     "text": "On Basic in the UK, online cards cost 2% + 25p. Using another payment provider adds a 2% fee.",
-     "source": "Shopify pricing",
-     "url": "https://www.shopify.com/pricing"
+     "text": "Realistic scenes made or changed with AI must be labelled when you upload.",
+     "source": "YouTube Help",
+     "url": "https://support.google.com/youtube/answer/14328491?hl=en"
+    },
+    {
+     "text": "Tick the paid promotion box whenever a video includes a sponsor.",
+     "source": "YouTube Help",
+     "url": "https://support.google.com/youtube/answer/154235?hl=en"
     }
    ],
-   "calculator": "store"
+   "calculator": "youtube",
+   "strategies": [
+    {
+     "title": "Choose a viewer, not just a topic",
+     "text": "“Cooking” is a topic. “Students cooking on £25 a week” is a viewer who will want your next video too. When every video suits the same person, one good video brings views to the rest."
+    },
+    {
+     "title": "Plan the title and thumbnail before you film",
+     "text": "If you can’t write a title you would click, the idea isn’t ready. Write five titles, sketch the thumbnail, then film the video that keeps that promise."
+    },
+    {
+     "title": "Answer questions people already search for",
+     "text": "A new channel has no audience, but search doesn’t need one. Type your subject into YouTube, note the suggestions, and make the clearest answer to one of them. Wider ideas work better once some people know you."
+    },
+    {
+     "title": "Win the first 30 seconds",
+     "text": "Show the result or the problem straight away, say what the viewer will get, and skip the long introduction. Then check in YouTube Studio how many people were still watching after 30 seconds."
+    },
+    {
+     "title": "Make each video lead to the next",
+     "text": "Plan small series, name the next video out loud, and put it on the end screen. People who watch two or three in a row are the ones who come back."
+    },
+    {
+     "title": "Do more of what already works",
+     "text": "After 10 videos, look for the one that did best for its age. Make three more on the same idea from different angles before trying something new."
+    },
+    {
+     "title": "Use Shorts to be discovered",
+     "text": "A Short can introduce you and your product quickly, but its hours don’t count towards the watch-hour target. Link each Short to a longer video on the same question."
+    },
+    {
+     "title": "Test titles and thumbnails",
+     "text": "YouTube can test up to three against each other and keep the one that earns the most watch time. Start with videos that people see but rarely click."
+    },
+    {
+     "title": "Earn before the adverts do",
+     "text": "Ad income comes last. A shop link, honest affiliate links or a small paid product can earn with a few hundred loyal viewers. Tell viewers clearly when a link pays you."
+    },
+    {
+     "title": "Let AI help, but be the reason to watch",
+     "text": "Use it for research, outlines, captions and rough cuts. Keep your own experience, voice and examples, because template videos can lose the whole channel its income."
+    }
+   ],
+   "plan": [
+    {
+     "when": "Week 1",
+     "title": "Set the direction",
+     "tasks": [
+      "Finish the sentence: “I help ___ to ___”",
+      "Watch 10 successful videos for that viewer and note the title, opening and length",
+      "Write 20 titles and pick the best five",
+      "Create the channel with a clear name, a one-line description and 2-Step Verification"
+     ]
+    },
+    {
+     "when": "Weeks 2 to 4",
+     "title": "Publish the first four",
+     "tasks": [
+      "Film with your phone near a window and spend on a microphone before a camera",
+      "Publish four videos that each answer one question",
+      "Add your shop or email list link to every description",
+      "Reply to every comment and save the questions as new ideas"
+     ]
+    },
+    {
+     "when": "Months 2 and 3",
+     "title": "Learn what works",
+     "tasks": [
+      "Reach 10 to 12 videos",
+      "Compare the clicks and the first 30 seconds of each one",
+      "Test new thumbnails on videos that few people click",
+      "Make three follow-ups to your best video"
+     ]
+    },
+    {
+     "when": "Months 4 to 6",
+     "title": "Build momentum",
+     "tasks": [
+      "Turn your best subject into a series and a playlist",
+      "Cut each long video into two or three Shorts that link back to it",
+      "Show your own product in use where it truly helps",
+      "Offer one free guide in exchange for an email address"
+     ]
+    },
+    {
+     "when": "Months 6 to 12",
+     "title": "Add income",
+     "tasks": [
+      "Check your progress on the Earn tab in YouTube Studio",
+      "Apply for early access at 500 subscribers if you meet the other limits",
+      "Contact five small brands your viewers already use",
+      "Decide what to stop, repeat and improve for next year"
+     ]
+    }
+   ],
+   "numbers": [
+    {
+     "name": "Clicks when shown",
+     "aim": "Half of channels get 2% to 10%",
+     "why": "If few people click, change the title or thumbnail. Compare with your own other videos first.",
+     "source": "YouTube Help",
+     "url": "https://support.google.com/youtube/answer/7628154?hl=en"
+    },
+    {
+     "name": "Still watching at 30 seconds",
+     "aim": "Higher than your usual",
+     "why": "A drop here means the opening didn’t match the promise.",
+     "source": "YouTube Help",
+     "url": "https://support.google.com/youtube/answer/9314415?hl=en"
+    },
+    {
+     "name": "Average share watched",
+     "aim": "Rising on similar-length videos",
+     "why": "Shows whether the middle holds attention. Cut the parts where the line falls."
+    },
+    {
+     "name": "Returning viewers",
+     "aim": "Rising each month",
+     "why": "The best sign that people like the channel, not only one video."
+    },
+    {
+     "name": "Income per 1,000 views",
+     "aim": "Your own figure in Studio",
+     "why": "Differs widely by subject and country, so don’t plan around someone else’s number.",
+     "source": "YouTube Help",
+     "url": "https://support.google.com/youtube/answer/9314357?hl=en"
+    }
+   ],
+   "pairs_with": {
+    "key": "shopify-brand",
+    "text": "A shop lets a small channel earn from its own products long before ad income starts."
+   }
   },
   {
    "key": "dropshipping",
@@ -189,9 +475,99 @@
      "text": "The US has withdrawn its duty-free allowance for parcels under $800. Check the current rules before selling there.",
      "source": "trans.info",
      "url": "https://trans.info/en/eu-low-value-parcels-486487"
+    },
+    {
+     "text": "UK: your shop is responsible for delivering within 30 days and for refunds, even when a supplier sends the parcel.",
+     "source": "GOV.UK",
+     "url": "https://www.gov.uk/online-and-distance-selling-for-businesses/cancellations-returns-and-refunds"
+    },
+    {
+     "text": "UK: if you import a product to sell, you are responsible for its safety and labelling.",
+     "source": "GOV.UK",
+     "url": "https://www.gov.uk/guidance/product-safety-advice-for-businesses"
     }
    ],
-   "calculator": "store"
+   "calculator": "store",
+   "strategies": [
+    {
+     "title": "Treat it as a product test, not the final business",
+     "text": "Use it to find what sells without buying stock. When something sells steadily, order a batch, improve it, add your own packaging and deliver faster. That is how it becomes a shop worth keeping."
+    },
+    {
+     "title": "Sell something people can’t easily compare",
+     "text": "If the same photo is on Amazon for less, you lose. Look for a product that needs explaining, solves an annoying problem or suits a small group, then make your own photos and video."
+    },
+    {
+     "title": "Choose the supplier before the product",
+     "text": "Order from three, time the delivery, check the quality and ask who pays when something arrives broken. A nearby supplier at a higher price often earns more once refunds are counted."
+    },
+    {
+     "title": "Be honest about delivery",
+     "text": "Put the real delivery time next to the buy button and send tracking straight away. It loses a few orders and prevents many refunds and card disputes."
+    },
+    {
+     "title": "Test with videos before adverts",
+     "text": "Film the sample yourself and post ten short videos with different openings. Put money only behind one that people already respond to."
+    }
+   ],
+   "plan": [
+    {
+     "when": "Week 1",
+     "title": "Choose carefully",
+     "tasks": [
+      "List 10 products and remove any you wouldn’t buy yourself",
+      "Remove brands, medical claims, batteries and children’s items unless you know the rules",
+      "Order samples of the best two from different suppliers"
+     ]
+    },
+    {
+     "when": "Weeks 2 and 3",
+     "title": "Check the numbers",
+     "tasks": [
+      "Time the delivery and photograph the product",
+      "Fill in the calculator with an 8 to 10% refund rate",
+      "Write your delivery and returns pages before the product page"
+     ]
+    },
+    {
+     "when": "Week 4",
+     "title": "Run one test",
+     "tasks": [
+      "Set a test budget you can afford to lose completely",
+      "Post 10 videos, then promote only the best one",
+      "Stop when the budget is spent and write down what you learned"
+     ]
+    },
+    {
+     "when": "After that",
+     "title": "Keep or stop",
+     "tasks": [
+      "Move a steady seller to local stock",
+      "Drop a product that loses money after refunds, even if it gets orders"
+     ]
+    }
+   ],
+   "numbers": [
+    {
+     "name": "Profit after refunds and adverts",
+     "aim": "Above zero on each order",
+     "why": "Orders alone mean nothing if each one costs you money."
+    },
+    {
+     "name": "Days to deliver",
+     "aim": "Shorter than you promised",
+     "why": "Late parcels become refunds, bad reviews and card disputes."
+    },
+    {
+     "name": "Orders refunded",
+     "aim": "Falling, and included in your price",
+     "why": "Your supplier rarely pays for returns, so you do."
+    }
+   ],
+   "pairs_with": {
+    "key": "shopify-brand",
+    "text": "The Shopify guide covers the shop itself: product page, checkout, emails and UK rules."
+   }
   },
   {
    "key": "print-on-demand",
@@ -213,8 +589,53 @@
     "Order samples before promoting",
     "Drop what does not sell and expand what does"
    ],
-   "facts": [],
-   "calculator": "store"
+   "facts": [
+    {
+     "text": "UK: personalised items only have to be refunded when they are faulty. A standard design printed to order may not count as personalised.",
+     "source": "GOV.UK",
+     "url": "https://www.gov.uk/accepting-returns-and-giving-refunds"
+    },
+    {
+     "text": "UK: you usually need permission to use somebody else’s brand, image or design.",
+     "source": "GOV.UK",
+     "url": "https://www.gov.uk/using-somebody-elses-intellectual-property"
+    }
+   ],
+   "calculator": "store",
+   "strategies": [
+    {
+     "title": "Design for a group, not for everyone",
+     "text": "“Funny dog shirt” competes with millions. A joke only greyhound owners understand has a clear buyer and is easy to share in their groups."
+    },
+    {
+     "title": "Make sets from one good idea",
+     "text": "When a design sells, make the mug, tote and matching version for a gift. A family of designs sells more than twenty unrelated ones."
+    },
+    {
+     "title": "Plan for gift dates",
+     "text": "Birthdays, Christmas, Mother’s Day and graduations drive many purchases. Publish designs two to three months earlier so people and search can find them."
+    },
+    {
+     "title": "Check one printed sample of every type",
+     "text": "Colours print darker than they look on screen. Photograph the real item, because your own photos stand out from standard mock-ups."
+    }
+   ],
+   "numbers": [
+    {
+     "name": "Profit per item",
+     "aim": "Enough to survive one refund in ten",
+     "why": "Base price and postage take most of the sale."
+    },
+    {
+     "name": "Designs that sell at all",
+     "aim": "Find the few and extend them",
+     "why": "Most won’t sell. The aim is to spot the ones that do."
+    }
+   ],
+   "pairs_with": {
+    "key": "shopify-brand",
+    "text": "Marketplaces bring visitors; your own Shopify store keeps the customer. Many sellers use both."
+   }
   },
   {
    "key": "digital-products",
@@ -235,8 +656,139 @@
     "Sell it to five people before polishing it",
     "Use their words on the sales page"
    ],
-   "facts": [],
-   "calculator": "service"
+   "facts": [
+    {
+     "text": "Gumroad, one place to sell files, charges 10% + 50¢ on your own sales and 30% on sales it finds for you.",
+     "source": "Gumroad pricing",
+     "url": "https://gumroad.com/pricing"
+    },
+    {
+     "text": "UK: before a download starts, the customer must confirm they know they lose the 14-day right to cancel. Otherwise they keep it.",
+     "source": "GOV.UK",
+     "url": "https://www.gov.uk/online-and-distance-selling-for-businesses/online-selling"
+    }
+   ],
+   "calculator": "service",
+   "strategies": [
+    {
+     "title": "Sell the result, not the file",
+     "text": "“Budget spreadsheet” is a file. “Know in 10 minutes what you can spend this month” is a result. Use the second one in the title and the first picture."
+    },
+    {
+     "title": "Start small and paid",
+     "text": "A £9 template that solves one job teaches you more than a course that takes six months. Build the bigger product from the questions buyers send you."
+    },
+    {
+     "title": "Teach part of it for free",
+     "text": "Show the method in a video or article and offer the ready-made version to people who want to save time. This suits a YouTube channel well."
+    },
+    {
+     "title": "Offer three levels",
+     "text": "A template, the template with a video lesson, and a version with your help. Some buyers want the most complete option, and it lifts the average sale."
+    }
+   ],
+   "plan": [
+    {
+     "when": "Week 1",
+     "title": "Find the problem",
+     "tasks": [
+      "Write down five tasks people already ask you about",
+      "Pick one that wastes time or money every month",
+      "Ask five people how they solve it now"
+     ]
+    },
+    {
+     "when": "Week 2",
+     "title": "Sell the first version",
+     "tasks": [
+      "Make the smallest version that works",
+      "Sell it to five people at a low price",
+      "Watch one of them use it and note where they get stuck"
+     ]
+    },
+    {
+     "when": "Weeks 3 and 4",
+     "title": "Publish",
+     "tasks": [
+      "Rewrite the page in the buyers’ own words",
+      "Add a short demonstration video",
+      "Publish three free pieces of content that lead to it"
+     ]
+    }
+   ],
+   "numbers": [
+    {
+     "name": "Visitors who buy",
+     "aim": "Improve your own figure",
+     "why": "Change one thing at a time: the promise, then the price, then the proof."
+    },
+    {
+     "name": "Refunds and complaints",
+     "aim": "Close to none",
+     "why": "Each one points at a promise the product didn’t keep."
+    }
+   ]
+  },
+  {
+   "key": "short-form",
+   "name": "Newsletter, blog or short videos",
+   "group": "Build an audience",
+   "summary": "Grow an audience around one subject, then earn from sponsors, affiliate links or your own product.",
+   "start_cost": "Low",
+   "first_income": "Slow",
+   "effort": "Regular publishing",
+   "good_for": "People who enjoy writing or quick videos more than long ones.",
+   "risks": [
+    "Search and social traffic can fall overnight",
+    "Income is very uneven between creators"
+   ],
+   "first_steps": [
+    "Pick a subject you can cover 50 times",
+    "Collect email addresses from the first day, because you own that list",
+    "Offer one small paid product once people reply to you"
+   ],
+   "facts": [
+    {
+     "text": "Affiliate links and paid mentions must be disclosed clearly, close to the link.",
+     "source": "US FTC endorsement guidance",
+     "url": "https://www.ftc.gov/business-guidance/resources/ftcs-endorsement-guides-what-people-are-asking"
+    }
+   ],
+   "calculator": "service",
+   "strategies": [
+    {
+     "title": "Choose one main format",
+     "text": "Do one thing weekly, well, for three months. Reuse it elsewhere, but judge success in one place."
+    },
+    {
+     "title": "Open with the point",
+     "text": "Give the useful part in the first line or first two seconds. Save the background for people who stay."
+    },
+    {
+     "title": "Move people to email",
+     "text": "Offer a checklist or template in exchange for an address. An algorithm can’t take that list away from you."
+    },
+    {
+     "title": "Build a series people recognise",
+     "text": "The same day, name and structure makes you easy to remember and quicker to produce."
+    }
+   ],
+   "numbers": [
+    {
+     "name": "Email subscribers",
+     "aim": "Growing every week",
+     "why": "The audience you own, and the best guide to future sales."
+    },
+    {
+     "name": "Replies and shares",
+     "aim": "Rising with each issue",
+     "why": "They show real interest better than views do."
+    }
+   ],
+   "pairs_with": {
+    "key": "youtube",
+    "text": "Short videos introduce you; longer ones build the trust that sells."
+   }
   },
   {
    "key": "affiliate",
@@ -267,9 +819,199 @@
      "text": "Affiliate links and paid mentions must be disclosed clearly, close to the link.",
      "source": "US FTC endorsement guidance",
      "url": "https://www.ftc.gov/business-guidance/resources/ftcs-endorsement-guides-what-people-are-asking"
+    },
+    {
+     "text": "UK: people must be able to see that something is advertising before they engage with it. Put “Ad” at the start when the whole post is about affiliate products.",
+     "source": "Advertising Standards Authority",
+     "url": "https://www.asa.org.uk/advice-online/affiliate-marketing.html"
     }
    ],
-   "calculator": "service"
+   "calculator": "service",
+   "strategies": [
+    {
+     "title": "Answer the question asked just before buying",
+     "text": "“Is X worth it?”, “X or Y?” and “best X for small flats” come from people ready to choose. General articles bring readers who aren’t."
+    },
+    {
+     "title": "Show that you used it",
+     "text": "Your own photos, measurements and complaints are what a copied list can’t offer. Saying who shouldn’t buy it makes the rest believable."
+    },
+    {
+     "title": "Prefer products that pay well or repeat",
+     "text": "A small commission on a cheap item needs a great many sales. Compare commission in money per sale, and look for services that pay each month."
+    },
+    {
+     "title": "Keep the best pages up to date",
+     "text": "Refresh prices, models and links on your top five pages every quarter instead of always writing new ones."
+    }
+   ],
+   "numbers": [
+    {
+     "name": "Clicks on links",
+     "aim": "Rising on your top pages",
+     "why": "If people read but don’t click, the recommendation isn’t clear."
+    },
+    {
+     "name": "Commission per 100 clicks",
+     "aim": "Compare between products",
+     "why": "It shows which product deserves the next article or video."
+    }
+   ],
+   "pairs_with": {
+    "key": "youtube",
+    "text": "Honest comparison videos are one of the strongest places for affiliate links."
+   }
+  },
+  {
+   "key": "freelancing",
+   "name": "Freelancing",
+   "group": "Sell a skill",
+   "summary": "Get paid for work you can already do: writing, design, video editing, coding, admin, tutoring.",
+   "start_cost": "Low",
+   "first_income": "Fastest",
+   "effort": "Steady client work",
+   "good_for": "Anyone with a usable skill who needs income soon. It can fund the slower ideas below.",
+   "risks": [
+    "Income stops when you stop working",
+    "Finding the first few clients is the hard part",
+    "Marketplaces take a fee from each job, so check it first"
+   ],
+   "first_steps": [
+    "Pick one service and one type of customer",
+    "Make two or three samples, even unpaid ones for yourself",
+    "Contact 10 potential clients a week and track the replies",
+    "Raise your price after each few good reviews"
+   ],
+   "facts": [
+    {
+     "text": "Upwork charges freelancers a service fee of 0% to 15% on each contract.",
+     "source": "Upwork Help",
+     "url": "https://support.upwork.com/hc/en-us/articles/211062538"
+    },
+    {
+     "text": "UK: register as a sole trader once you earn more than £1,000 from trading in a tax year.",
+     "source": "GOV.UK",
+     "url": "https://www.gov.uk/become-sole-trader"
+    }
+   ],
+   "calculator": "service",
+   "strategies": [
+    {
+     "title": "Sell one clear result",
+     "text": "“I edit your weekly podcast by Tuesday” is easier to buy than “video and audio services”. Give it a fixed price and a short list of what is included."
+    },
+    {
+     "title": "Show the work before you ask",
+     "text": "Improve one small thing for a business you like and send it with two sentences. It gets more replies than a list of your skills."
+    },
+    {
+     "title": "Ask happy clients straight away",
+     "text": "The day you deliver is the best time to ask for a review, another job and one introduction."
+    },
+    {
+     "title": "Turn single jobs into monthly work",
+     "text": "Offer a small regular package once the first job is finished. Three steady clients are worth more than a new search every month."
+    },
+    {
+     "title": "Leave marketplaces over time",
+     "text": "Use them for the first reviews, follow their rules on existing clients, and build direct customers through referrals."
+    }
+   ],
+   "plan": [
+    {
+     "when": "Week 1",
+     "title": "Prepare the offer",
+     "tasks": [
+      "Write one sentence: who, what result, how long, what price",
+      "Make two samples that show exactly that",
+      "Set up a one-page site or profile"
+     ]
+    },
+    {
+     "when": "Weeks 2 to 4",
+     "title": "Find the first clients",
+     "tasks": [
+      "Contact 10 suitable businesses each week with a personal message",
+      "Follow up once after four or five days",
+      "Track replies, and change the message if fewer than one in ten answers"
+     ]
+    },
+    {
+     "when": "Months 2 and 3",
+     "title": "Raise the value",
+     "tasks": [
+      "Ask each client for a review and an introduction",
+      "Offer a monthly package to the best two",
+      "Raise the price for the next new client"
+     ]
+    }
+   ],
+   "numbers": [
+    {
+     "name": "Replies to messages",
+     "aim": "One in ten is a fair start",
+     "why": "Fewer usually means the wrong business or too much about you."
+    },
+    {
+     "name": "Earned per hour",
+     "aim": "Rising, with unpaid time counted",
+     "why": "Include messages, changes and invoices, not only the work."
+    }
+   ]
+  },
+  {
+   "key": "ai-automation",
+   "name": "AI and automation services",
+   "group": "Sell a skill",
+   "summary": "Set up chatbots, document handling, reports or workflows for small businesses.",
+   "start_cost": "Low",
+   "first_income": "Fast",
+   "effort": "Project work and support",
+   "good_for": "People comfortable with software. Your own site and agent already show what you can build.",
+   "risks": [
+    "Clients pay for solved problems, not for AI itself",
+    "You are responsible for mistakes and for customers' data",
+    "Tools change quickly"
+   ],
+   "first_steps": [
+    "Choose one repetitive task in one industry",
+    "Build a working demo",
+    "Offer a fixed-price trial to three businesses",
+    "Add a monthly support fee once it runs reliably"
+   ],
+   "facts": [
+    {
+     "text": "UK: you must follow data protection rules if you store or use people’s personal information.",
+     "source": "GOV.UK",
+     "url": "https://www.gov.uk/data-protection-your-business"
+    }
+   ],
+   "calculator": "service",
+   "strategies": [
+    {
+     "title": "Start from lost time or money",
+     "text": "Ask a business what it types twice or answers every day. Offer to fix that one thing and state the hours it saves."
+    },
+    {
+     "title": "Keep a person in charge",
+     "text": "Let the tool prepare the reply, invoice or report, and let someone approve it. It avoids expensive mistakes and makes the sale easier."
+    },
+    {
+     "title": "Specialise in one trade",
+     "text": "The second dentist or letting agent takes half the time of the first, and your example speaks their language."
+    },
+    {
+     "title": "Charge for looking after it",
+     "text": "Tools, prices and accounts change. A monthly fee for checks and small changes is fair, and gives you steady income."
+    }
+   ],
+   "numbers": [
+    {
+     "name": "Hours saved for the client",
+     "aim": "Measured before and after",
+     "why": "It justifies the price and becomes your next sales example."
+    }
+   ]
   },
   {
    "key": "reselling",
@@ -290,8 +1032,40 @@
     "Check sold prices, not asking prices",
     "Reinvest only the profit"
    ],
-   "facts": [],
-   "calculator": "store"
+   "facts": [
+    {
+     "text": "UK: online platforms report sellers to HMRC, unless they make fewer than 30 sales and receive less than €2,000 (about £1,700) in the year. A report doesn’t by itself mean you owe tax.",
+     "source": "GOV.UK",
+     "url": "https://www.gov.uk/guidance/selling-goods-or-services-on-a-digital-platform"
+    }
+   ],
+   "calculator": "store",
+   "strategies": [
+    {
+     "title": "Learn one category well",
+     "text": "Knowing which trainers, lenses or first editions sell is your advantage. Spread out only after you can price an item at a glance."
+    },
+    {
+     "title": "Decide the selling price before you buy",
+     "text": "Look at sold listings, take off fees and postage, and leave a margin. If it isn’t there, walk away."
+    },
+    {
+     "title": "Make buyers comfortable",
+     "text": "Clear photos in daylight, honest notes on every mark and quick posting bring better reviews and fewer returns."
+    }
+   ],
+   "numbers": [
+    {
+     "name": "Days to sell",
+     "aim": "Shorter over time",
+     "why": "Money tied up in slow stock can’t buy the next item."
+    },
+    {
+     "name": "Profit per hour",
+     "aim": "Counting travel, photos and posting",
+     "why": "Big margins on slow items can still pay very little."
+    }
+   ]
   },
   {
    "key": "software",
@@ -313,7 +1087,37 @@
     "Charge from the start, even a little"
    ],
    "facts": [],
-   "calculator": "service"
+   "calculator": "service",
+   "strategies": [
+    {
+     "title": "Do the job by hand first",
+     "text": "Help three customers yourself with a spreadsheet or script. What you repeat is what the tool should do."
+    },
+    {
+     "title": "Serve a small group with money at stake",
+     "text": "A tool that saves letting agents an hour a day is easier to sell than one that is useful to everybody."
+    },
+    {
+     "title": "Ask for payment early",
+     "text": "A small paid pilot tells you more than a hundred free sign-ups."
+    },
+    {
+     "title": "Talk to people who leave",
+     "text": "Ask each one a single question: what did you hope it would do? Fix the most common answer first."
+    }
+   ],
+   "numbers": [
+    {
+     "name": "Customers who stay each month",
+     "aim": "Rising",
+     "why": "If people leave as fast as they join, improve the product before the marketing."
+    },
+    {
+     "name": "People using it every week",
+     "aim": "Most of those who pay",
+     "why": "Unused tools are cancelled next."
+    }
+   ]
   },
   {
    "key": "trading",
@@ -331,8 +1135,8 @@
    ],
    "first_steps": [
     "Keep an emergency fund first",
-    "Practise on the Agent Desk, which uses paper money",
-    "Check the expected move on the Predict page before risking anything"
+    "Practise on the Agent desk, which uses paper money",
+    "Check the forecast range on the Markets page before risking anything"
    ],
    "facts": [
     {

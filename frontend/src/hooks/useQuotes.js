@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
+import { showLatest } from '../lib/showLatest'
 import { marketApi } from '../services/api'
 
 const REFRESH_MS = 60_000
@@ -8,21 +9,23 @@ export function useQuotes(assets) {
   const [state, setState] = useState({ quotes: {}, loading: true, updatedAt: null })
   const key = assets.join(',')
 
-  useEffect(() => {
+  useLayoutEffect(() => {   // before the page is drawn, so saved prices show without a flicker
     let active = true
     const refresh = () => {
       if (document.hidden) return   // no requests from tabs nobody is looking at
-      marketApi.getQuotes(key.split(','))
-        .then((res) => {
+      showLatest(
+        marketApi.getQuotes(key.split(',')),
+        (res) => {
           if (!active) return
           const fresh = Object.fromEntries((res.data ?? []).map((quote) => [quote.asset, quote]))
           setState((old) => ({
             quotes: { ...old.quotes, ...fresh },
             loading: false,
-            updatedAt: res.data?.length ? new Date() : old.updatedAt,
+            updatedAt: res.data?.length ? new Date(res.receivedAt ?? Date.now()) : old.updatedAt,
           }))
-        })
-        .catch(() => { if (active) setState((old) => ({ ...old, loading: false })) })
+        },
+        () => { if (active) setState((old) => ({ ...old, loading: false })) },
+      )
     }
     refresh()
     const timer = setInterval(refresh, REFRESH_MS)

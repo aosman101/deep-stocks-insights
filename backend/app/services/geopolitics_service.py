@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import io
 import logging
+import math
 import re
 import time
 from datetime import datetime, timezone
@@ -45,14 +46,49 @@ TOPICS = {
         ["SPY", "BABA", "OIL"],
     ),
     "Economy": (
-        r"\b(inflation|interest rates?|central bank|recession|economy|economic|markets?|debt|currency)\b",
+        r"\b(inflation|interest rates?|central bank|recession|econom(y|ies)|economic (growth|crisis|slowdown|outlook)"
+        r"|markets?|debt|currency)\b",
         ["SPY", "TLT", "GOLD", "BTC"],
     ),
+    "Technology": (r"\b(chips?|semiconductors?|ai|rare earths?)\b", ["NVDA", "QQQ"]),
     "Politics": (
         r"\b(elections?|president|prime minister|parliament|protests?|coup|votes?|government)\b",
         ["SPY"],
     ),
 }
+
+# How directly a topic reaches the markets on this site, and the reason shown beside a story.
+TOPIC_WEIGHT = {"Energy": 3, "Trade": 3, "Economy": 3, "Technology": 3, "Conflict": 2, "Politics": 1}
+TOPIC_WHY = {
+    "Energy": "Can move oil and fuel prices.",
+    "Trade": "Can change company costs and share prices.",
+    "Economy": "Can change what investors expect from interest rates.",
+    "Technology": "Can move chip and technology shares.",
+    "Conflict": "Tension can lift gold and disrupt oil supplies.",
+    "Politics": "Can change policy that companies depend on.",
+}
+
+# Reports about the same place are one story. The number is extra weight for places that
+# matter to energy, trade or chip supplies.
+PLACES = {
+    "Russia and Ukraine": (r"russia\w*|ukrain\w*|kyiv|moscow|kremlin|putin|zelensk\w+", 2),
+    "Iran and the Gulf": (r"iran\w*|tehran|hormuz|saudi\w*|qatar\w*|emirat\w+|uae|kuwait\w*|iraq\w*|baghdad|opec", 2),
+    "Red Sea and Yemen": (r"yemen\w*|houthis?|red sea|suez", 2),
+    "Israel, Gaza and Lebanon": (r"israel\w*|gaza\w*|palestin\w+|west bank|lebanon|lebanese|hezbollah|hamas|golan", 1),
+    "China and Taiwan": (r"china|chinese|beijing|taiwan\w*|south china sea", 2),
+    "North and South Korea": (r"korean?s?|pyongyang|seoul", 1),
+    "India and Pakistan": (r"india\w*|pakistan\w*|kashmir\w*", 1),
+    "Venezuela": (r"venezuela\w*|caracas|maduro", 1),
+    "Cuba": (r"cubans?|cuba|havana", 0),
+    "Sudan": (r"sudan\w*|darfur|rsf", 0),
+    "Syria": (r"syria\w*|damascus", 0),
+    "Turkey": (r"turkey|turkish|t\u00fcrkiye|ankara|erdogan", 0),
+    "Japan": (r"japan\w*|tokyo", 1),
+    "Europe": (r"european union|eu|nato|germany|german|france|french|britain|uk", 0),
+}
+STORY_HOURS = 72
+MAX_STORIES = 6
+MIN_STORY_SCORE = 2.5
 
 _cache: Dict[str, tuple[float, Optional[dict]]] = {}
 _locks: Dict[str, asyncio.Lock] = {}
@@ -179,6 +215,79 @@ async def _load_headlines() -> dict:
     return {"items": items, "unavailable": missing}
 
 
+def _place(title: str) -> Optional[str]:
+    """The place a headline is mostly about: the one named most often, then the one named first."""
+    found = []
+    for name, (pattern, _) in PLACES.items():
+        hits = [match.start() for match in re.finditer(rf"\b({pattern})\b", title, re.IGNORECASE)]
+        if hits:
+            found.append((name == "Europe", -len(hits), hits[0], name))   # Europe only if nowhere else fits
+    return min(found)[3] if found else None
+
+
+def _words(title: str) -> set:
+    return {word for word in re.findall(r"[a-z]+", title.lower()) if len(word) > 3}
+
+
+def top_stories(items: list[dict], now: Optional[datetime] = None, limit: int = MAX_STORIES) -> list[dict]:
+    """
+    The few stories most likely to matter for the markets on this site. Recent reports are
+    grouped by place, then ranked by topic, place, how widely they are covered and age.
+    """
+    now = now or datetime.now(timezone.utc)
+
+    def age_hours(item: dict) -> float:
+        return max((now - datetime.fromisoformat(item["published_at"])).total_seconds() / 3600, 0)
+
+    groups: Dict[str, list[dict]] = {}
+    for item in items:
+        if age_hours(item) <= STORY_HOURS:
+            groups.setdefault(_place(item["title"]) or item["url"], []).append(item)
+
+    stories = []
+    for key, reports in groups.items():
+        relevant = [item for item in reports if item["topics"]]
+        if not relevant:
+            continue
+        # Lead with the report that shares most words with the rest, so it sums up the story.
+        others = [_words(item["title"]) for item in reports]
+        lead = max(relevant, key=lambda item: (
+            sum(len(_words(item["title"]) & words) for words in others) / len(others) - age_hours(item) / 24
+        ))
+        topics = sorted({topic for item in relevant for topic in item["topics"]}, key=lambda name: (
+            name not in lead["topics"], -TOPIC_WEIGHT[name],
+        ))
+        sources = sorted({item["source"] for item in reports})
+        score = (
+            max(TOPIC_WEIGHT[name] for name in lead["topics"])
+            + PLACES.get(key, ("", 0))[1]
+            + 1.5 * math.log2(len(reports))
+            + len(sources) - 1
+            - min(age_hours(item) for item in relevant) / 24
+        )
+        if score < MIN_STORY_SCORE:
+            continue
+        markets = list(dict.fromkeys(asset for name in topics for asset in TOPICS[name][1]))
+        stories.append({
+            "place": key if key in PLACES else None,
+            "title": lead["title"],
+            "url": lead["url"],
+            "source": lead["source"],
+            "published_at": lead["published_at"],
+            "topic": topics[0],
+            "why": TOPIC_WHY[topics[0]],
+            "markets_to_watch": markets[:3],
+            "reports": len(reports),
+            "sources": sources,
+            "more": [
+                {name: item[name] for name in ("title", "url", "source", "published_at")}
+                for item in reports if item is not lead
+            ][:4],
+            "score": round(score, 1),
+        })
+    return sorted(stories, key=lambda story: -story["score"])[:limit]
+
+
 async def get_overview(topic: Optional[str] = None, limit: int = 40, early: float = 0) -> dict:
     index, headlines = await asyncio.gather(
         _cached("index", 12 * 3600, 600, _load_index, early),
@@ -192,6 +301,7 @@ async def get_overview(topic: Optional[str] = None, limit: int = 40, early: floa
     unavailable += headlines["unavailable"] if headlines else list(FEEDS)
     return {
         "risk_index": index,
+        "top_stories": top_stories((headlines or {}).get("items", [])),
         "headlines": items[:limit],
         "topics": list(TOPICS),
         "unavailable": unavailable,
