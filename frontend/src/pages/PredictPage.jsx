@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { adminApi, analyticsApi, directionApi, marketApi, predictionsApi, scannerApi, volatilityApi } from '../services/api'
+import { errorText } from '../lib/errorText'
 import { useAuth } from '../context/AuthContext'
 import AssetSelector from '../components/ui/AssetSelector'
 import SignalBadge from '../components/ui/SignalBadge'
@@ -76,7 +77,7 @@ function formatPercent(value, digits = 2) {
 }
 
 function getErrorMessage(error, fallback) {
-  return error?.response?.data?.detail ?? error?.message ?? fallback
+  return errorText(error, error?.message ?? fallback)
 }
 
 function FeatureImportanceBar({ features = [] }) {

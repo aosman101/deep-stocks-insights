@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { analyticsApi } from '../services/api'
+import { errorText } from '../lib/errorText'
 import AssetSelector from '../components/ui/AssetSelector'
 import PageHeader from '../components/ui/PageHeader'
 import SegmentedControl from '../components/ui/SegmentedControl'
@@ -269,7 +270,7 @@ export default function ComparisonPage() {
         : canonicalMethodKey(accPayload?.best_method ?? accPayload?.selected_method)
       setSelectedMethod(preferredMethod)
     } catch (e) {
-      setError(e.response?.data?.detail ?? 'Failed to load comparison data')
+      setError(errorText(e, 'Failed to load comparison data'))
     } finally {
       setLoading(false)
     }

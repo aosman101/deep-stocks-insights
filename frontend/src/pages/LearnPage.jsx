@@ -1,6 +1,16 @@
 import { useEffect, useState } from 'react'
-import { macroApi, marketApi } from '../services/api'
-import LoadingSpinner from '../components/ui/LoadingSpinner'
+import { Link } from 'react-router-dom'
+import { macroApi } from '../services/api'
+import AnimatedNumber from '../components/motion/AnimatedNumber'
+import Expandable from '../components/motion/Expandable'
+import PriceFlash from '../components/motion/PriceFlash'
+import { Reveal, Stagger, StaggerItem } from '../components/motion/Reveal'
+import PageHeader from '../components/ui/PageHeader'
+import Quiz from '../components/ui/Quiz'
+import { Skeleton } from '../components/ui/Skeleton'
+import { useQuotes } from '../hooks/useQuotes'
+import { formatChartPrice } from '../lib/chart'
+import { QUIZ } from '../lib/quiz'
 import {
   Activity,
   ArrowDownRight,
@@ -9,9 +19,9 @@ import {
   BookOpen,
   Brain,
   ChevronDown,
-  ChevronUp,
   DollarSign,
   Gauge,
+  GraduationCap,
   Globe,
   Layers,
   LineChart as LineIcon,
@@ -19,6 +29,8 @@ import {
   Target,
   TrendingUp,
 } from 'lucide-react'
+
+const SNAPSHOT = ['BTC', 'GOLD', 'AAPL', 'TSLA', 'SPY', 'ETH']
 
 const TRADING_CONCEPTS = [
   {
@@ -91,8 +103,8 @@ const TRADING_CONCEPTS = [
     id: 'machine-learning',
     title: 'ML Model Reading',
     icon: Brain,
-    color: 'text-fuchsia-400',
-    bg: 'bg-fuchsia-500/10 border-fuchsia-500/20',
+    color: 'text-pink-400',
+    bg: 'bg-pink-500/10 border-pink-500/20',
     summary: 'Treat forecasts as probability tools, not certainty machines.',
     content: [
       {
@@ -246,24 +258,22 @@ function ConceptSection({ concept, isOpen, onToggle }) {
   return (
     <div className={`rounded-xl border transition-colors ${isOpen ? concept.bg : 'border-surface-border bg-surface-card hover:border-surface-border/80'}`}>
       <button
+        type="button"
+        aria-expanded={isOpen}
         onClick={onToggle}
-        className="w-full flex items-center gap-4 px-5 py-4 text-left"
+        className="group w-full flex items-center gap-4 px-5 py-4 text-left"
       >
         <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${isOpen ? concept.bg : 'bg-surface-hover'}`}>
-          <Icon className={`w-5 h-5 ${concept.color}`} />
+          <Icon className={`w-5 h-5 transition-transform duration-300 group-hover:scale-110 ${concept.color}`} />
         </div>
         <div className="flex-1 min-w-0">
           <h3 className="text-sm font-semibold text-white">{concept.title}</h3>
           <p className="text-xs text-gray-400 mt-0.5">{concept.summary}</p>
         </div>
-        {isOpen ? (
-          <ChevronUp className="w-5 h-5 text-gray-400 flex-shrink-0" />
-        ) : (
-          <ChevronDown className="w-5 h-5 text-gray-400 flex-shrink-0" />
-        )}
+        <ChevronDown className={`h-5 w-5 flex-shrink-0 text-gray-400 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} />
       </button>
 
-      {isOpen && (
+      <Expandable open={isOpen}>
         <div className="px-5 pb-5 space-y-3">
           {concept.content.map((item) => (
             <div key={item.heading} className="bg-surface/50 rounded-lg p-4">
@@ -272,25 +282,24 @@ function ConceptSection({ concept, isOpen, onToggle }) {
             </div>
           ))}
         </div>
-      )}
+      </Expandable>
     </div>
   )
 }
 
-function MarketCard({ label, price, change, icon: Icon, color }) {
+function MarketCard({ asset, label, price, change, icon: Icon, color }) {
   const isUp = change >= 0
 
   return (
-    <div className="card flex items-center gap-3">
+    <StaggerItem>
+    <Link to={`/graph-analysis?asset=${asset}`} className="card-hover flex items-center gap-3">
       <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${color}`}>
         <Icon className="w-5 h-5" />
       </div>
       <div className="flex-1 min-w-0">
         <p className="text-xs text-gray-400">{label}</p>
         <p className="text-base font-bold text-white font-mono">
-          {typeof price === 'number'
-            ? `$${price.toLocaleString('en-US', { maximumFractionDigits: 2 })}`
-            : '—'}
+          <PriceFlash value={price}><AnimatedNumber value={price} format={(value) => `$${formatChartPrice(value)}`} /></PriceFlash>
         </p>
       </div>
       {change != null && (
@@ -299,16 +308,17 @@ function MarketCard({ label, price, change, icon: Icon, color }) {
           {isUp ? '+' : ''}{change.toFixed(2)}%
         </div>
       )}
-    </div>
+    </Link>
+    </StaggerItem>
   )
 }
 
 function MacroStat({ label, value, unit }) {
   return (
-    <div className="bg-surface-hover rounded-lg px-4 py-3 text-center">
+    <div className="panel-hover px-4 py-3 text-center">
       <p className="text-xs text-gray-500 mb-1">{label}</p>
       <p className="text-lg font-bold text-white font-mono">
-        {value != null ? (typeof value === 'number' ? value.toFixed(2) : value) : '—'}
+        {typeof value === 'string' ? value : <AnimatedNumber value={value} from={0} format={(number) => number.toFixed(2)} />}
         {unit && <span className="text-xs text-gray-400 ml-1">{unit}</span>}
       </p>
     </div>
@@ -317,43 +327,15 @@ function MacroStat({ label, value, unit }) {
 
 export default function LearnPage() {
   const [openSection, setOpenSection] = useState('market-framework')
-  const [quotes, setQuotes] = useState({})
+  const { quotes, loading: quotesLoading } = useQuotes(SNAPSHOT)
   const [macro, setMacro] = useState(null)
   const [fng, setFng] = useState(null)
-  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true)
-
-      try {
-        const assets = ['BTC', 'GOLD', 'AAPL', 'TSLA', 'SPY', 'ETH']
-        const [quotesRes, macroRes, fngRes] = await Promise.allSettled([
-          marketApi.getQuotes(assets),
-          macroApi.getSummary(),
-          macroApi.getFearGreed(1),
-        ])
-
-        if (quotesRes.status === 'fulfilled') {
-          setQuotes(Object.fromEntries((quotesRes.value.data ?? []).map((quote) => [quote.asset, quote])))
-        }
-
-        if (macroRes.status === 'fulfilled') {
-          setMacro(macroRes.value?.data ?? null)
-        }
-
-        if (fngRes.status === 'fulfilled') {
-          const fngData = fngRes.value?.data
-          setFng(fngData?.current ?? fngData)
-        }
-      } catch (error) {
-        console.warn('Failed to fetch market data:', error)
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    fetchData()
+    let active = true
+    macroApi.getSummary().then((res) => { if (active) setMacro(res.data ?? null) }, () => {})
+    macroApi.getFearGreed(1).then((res) => { if (active) setFng(res.data?.current ?? res.data) }, () => {})
+    return () => { active = false }
   }, [])
 
   const toggleSection = (id) => {
@@ -373,15 +355,10 @@ export default function LearnPage() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-8">
-      <div>
-        <h1 className="text-xl font-bold text-white flex items-center gap-2">
-          <BookOpen className="w-5 h-5 text-accent-blue" />
-          Learn & Markets
-        </h1>
-        <p className="text-gray-400 text-sm mt-1 max-w-3xl">
-          A condensed market briefing with enough explanation to teach: live context, the core concepts that matter, and a practical indicator set you can actually use.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Learning desk" icon={BookOpen} title="Learn &" accent="markets"
+        description="Live context, the ideas that matter, a short list of indicators worth knowing, and a quiz to check yourself."
+      />
 
       <section>
         <h2 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
@@ -389,14 +366,13 @@ export default function LearnPage() {
           Market Snapshot
         </h2>
 
-        {loading ? (
-          <div className="card flex items-center justify-center py-12">
-            <LoadingSpinner size="md" />
-          </div>
+        {quotesLoading ? (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{SNAPSHOT.map((asset) => <Skeleton key={asset} className="h-20" />)}</div>
         ) : (
           <div className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <Stagger className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               <MarketCard
+                asset="BTC"
                 label="Bitcoin (BTC)"
                 price={quotes.BTC?.price}
                 change={quotes.BTC?.change_24h_pct}
@@ -404,13 +380,15 @@ export default function LearnPage() {
                 color="bg-orange-500/10 text-orange-400"
               />
               <MarketCard
+                asset="ETH"
                 label="Ethereum (ETH)"
                 price={quotes.ETH?.price}
                 change={quotes.ETH?.change_24h_pct}
                 icon={TrendingUp}
-                color="bg-blue-500/10 text-blue-400"
+                color="bg-surface-hover text-parchment-dim"
               />
               <MarketCard
+                asset="GOLD"
                 label="Gold (XAU/USD)"
                 price={quotes.GOLD?.price}
                 change={quotes.GOLD?.change_24h_pct}
@@ -418,6 +396,7 @@ export default function LearnPage() {
                 color="bg-yellow-500/10 text-yellow-400"
               />
               <MarketCard
+                asset="AAPL"
                 label="Apple (AAPL)"
                 price={quotes.AAPL?.price}
                 change={quotes.AAPL?.change_24h_pct}
@@ -425,6 +404,7 @@ export default function LearnPage() {
                 color="bg-gray-500/10 text-gray-400"
               />
               <MarketCard
+                asset="TSLA"
                 label="Tesla (TSLA)"
                 price={quotes.TSLA?.price}
                 change={quotes.TSLA?.change_24h_pct}
@@ -432,13 +412,14 @@ export default function LearnPage() {
                 color="bg-red-500/10 text-red-400"
               />
               <MarketCard
+                asset="SPY"
                 label="S&P 500 (SPY)"
                 price={quotes.SPY?.price}
                 change={quotes.SPY?.change_24h_pct}
                 icon={TrendingUp}
                 color="bg-green-500/10 text-green-400"
               />
-            </div>
+            </Stagger>
 
             <div className="card">
               <div className="flex items-center justify-between mb-3">
@@ -450,7 +431,7 @@ export default function LearnPage() {
                 <MacroStat label="CPI (YoY)" value={macroVal('cpi_yoy')} unit="%" />
                 <MacroStat label="10Y Treasury" value={macroVal('treasury_10y')} unit="%" />
                 <MacroStat label="Unemployment" value={macroVal('unemployment')} unit="%" />
-                <MacroStat label="DXY" value={macroVal('dxy')} unit="" />
+                <MacroStat label="DXY" value={macroVal('usd_index') ?? macroVal('dxy')} unit="" />
                 <MacroStat label="VIX" value={macroVal('vix')} unit="" />
               </div>
             </div>
@@ -495,7 +476,7 @@ export default function LearnPage() {
         )}
       </section>
 
-      <section className="card">
+      <Reveal className="card">
         <h2 className="text-sm font-semibold text-white mb-1 flex items-center gap-2">
           <LineIcon className="w-4 h-4 text-accent-blue" />
           How To Read A Market Fast
@@ -505,15 +486,15 @@ export default function LearnPage() {
         </p>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {MARKET_CHECKLIST.map((item) => (
-            <div key={item.title} className="rounded-lg border border-surface-border bg-surface/50 p-4">
+            <div key={item.title} className="panel-hover p-4">
               <h3 className="text-sm font-semibold text-white mb-1">{item.title}</h3>
               <p className="text-sm text-gray-300 leading-relaxed">{item.text}</p>
             </div>
           ))}
         </div>
-      </section>
+      </Reveal>
 
-      <section className="card">
+      <Reveal className="card">
         <h2 className="text-sm font-semibold text-white mb-1 flex items-center gap-2">
           <Globe className="w-4 h-4 text-accent-blue" />
           What The Backdrop Usually Means
@@ -523,13 +504,13 @@ export default function LearnPage() {
         </p>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           {MARKET_INTERPRETATION.map((item) => (
-            <div key={item.title} className="rounded-lg border border-surface-border bg-surface/50 p-4">
+            <div key={item.title} className="panel-hover p-4">
               <h3 className="text-sm font-semibold text-white mb-1">{item.title}</h3>
               <p className="text-sm text-gray-300 leading-relaxed">{item.text}</p>
             </div>
           ))}
         </div>
-      </section>
+      </Reveal>
 
       <section>
         <h2 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
@@ -549,7 +530,7 @@ export default function LearnPage() {
         </div>
       </section>
 
-      <section className="card">
+      <Reveal className="card">
         <h2 className="text-sm font-semibold text-white mb-1 flex items-center gap-2">
           <Activity className="w-4 h-4 text-accent-blue" />
           Core Indicator Cheat Sheet
@@ -572,7 +553,7 @@ export default function LearnPage() {
               {CORE_INDICATORS.map((indicator, index) => (
                 <tr
                   key={indicator.name}
-                  className={index === CORE_INDICATORS.length - 1 ? '' : 'border-b border-surface-border/50'}
+                  className={`transition-colors hover:bg-surface-hover/60 ${index === CORE_INDICATORS.length - 1 ? '' : 'border-b border-surface-border/50'}`}
                 >
                   <td className="py-2 pr-4 font-medium text-white">{indicator.name}</td>
                   <td className="py-2 pr-4 text-gray-400">{indicator.use}</td>
@@ -584,9 +565,9 @@ export default function LearnPage() {
             </tbody>
           </table>
         </div>
-      </section>
+      </Reveal>
 
-      <section className="card">
+      <Reveal className="card">
         <h2 className="text-sm font-semibold text-white mb-1 flex items-center gap-2">
           <BarChart2 className="w-4 h-4 text-accent-blue" />
           Pattern Cheat Sheet
@@ -607,7 +588,7 @@ export default function LearnPage() {
               {PATTERN_GUIDE.map((pattern, index) => (
                 <tr
                   key={pattern.name}
-                  className={index === PATTERN_GUIDE.length - 1 ? '' : 'border-b border-surface-border/50'}
+                  className={`transition-colors hover:bg-surface-hover/60 ${index === PATTERN_GUIDE.length - 1 ? '' : 'border-b border-surface-border/50'}`}
                 >
                   <td className="py-2 pr-4 font-medium text-white">{pattern.name}</td>
                   <td className="py-2 pr-4">{pattern.type}</td>
@@ -617,7 +598,16 @@ export default function LearnPage() {
             </tbody>
           </table>
         </div>
-      </section>
+      </Reveal>
+
+      <Reveal className="card corners">
+        <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold text-white">
+          <GraduationCap className="h-4 w-4 text-accent-blue" />
+          Check yourself
+        </h2>
+        <p className="mb-5 text-xs text-gray-400">{QUIZ.length} short questions on the ideas above.</p>
+        <Quiz questions={QUIZ} />
+      </Reveal>
 
       <p className="text-center text-xs text-gray-600 pb-6">
         Use this page as a framework, not a script. Context, risk sizing, and discipline matter more than any single signal.

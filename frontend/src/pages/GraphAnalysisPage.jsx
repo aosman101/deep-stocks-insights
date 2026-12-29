@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { marketApi } from '../services/api'
+import { errorText } from '../lib/errorText'
 import AssetSelector from '../components/ui/AssetSelector'
 import SignalBadge from '../components/ui/SignalBadge'
 import LoadingSpinner from '../components/ui/LoadingSpinner'
@@ -111,7 +112,7 @@ export default function GraphAnalysisPage() {
       .catch((error) => {
         if (requestIdRef.current !== requestId) return
         setData([])
-        setHistoryError(error.response?.data?.detail ?? 'Failed to load price history')
+        setHistoryError(errorText(error, 'Failed to load price history'))
       })
       .finally(() => {
         if (requestIdRef.current === requestId) {
@@ -127,7 +128,7 @@ export default function GraphAnalysisPage() {
       .catch((error) => {
         if (requestIdRef.current !== requestId) return
         setIndData(null)
-        setIndicatorsError(error.response?.data?.detail ?? 'Failed to load technical indicators')
+        setIndicatorsError(errorText(error, 'Failed to load technical indicators'))
       })
       .finally(() => {
         if (requestIdRef.current === requestId) {

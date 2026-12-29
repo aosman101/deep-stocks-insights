@@ -1,8 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Activity, ExternalLink, Globe, Newspaper } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
+import { Activity, ExternalLink, Globe, Newspaper, Search } from 'lucide-react'
 import { geopoliticsApi, volatilityApi } from '../services/api'
-import LoadingSpinner from '../components/ui/LoadingSpinner'
+import AnimatedNumber from '../components/motion/AnimatedNumber'
+import Meter from '../components/motion/Meter'
+import { Reveal } from '../components/motion/Reveal'
+import PageHeader from '../components/ui/PageHeader'
+import SegmentedControl from '../components/ui/SegmentedControl'
+import { PageSkeleton, Skeleton } from '../components/ui/Skeleton'
+import { SPRING } from '../lib/motion'
 import TrendLine from '../components/charts/TrendLine'
 
 const WATCHED = ['OIL', 'GAS', 'GOLD', 'SPY', 'TLT', 'BTC']
@@ -15,13 +22,16 @@ export default function WorldPage() {
   const [world, setWorld] = useState(null)
   const [markets, setMarkets] = useState(null)
   const [error, setError] = useState('')
+  const [query, setQuery] = useState('')
+  const [switching, setSwitching] = useState(false)
 
   useEffect(() => {
     let current = true
+    setSwitching(true)
     geopoliticsApi.getOverview(topic || undefined).then(
       (res) => { if (current) { setWorld(res.data); setError('') } },
       () => { if (current) setError('World news could not be loaded. Refresh the page to try again.') },
-    )
+    ).finally(() => { if (current) setSwitching(false) })
     return () => { current = false }
   }, [topic])
 
@@ -30,30 +40,36 @@ export default function WorldPage() {
   }, [])
 
   if (error && !world) return <div className="card text-sm text-red-300">{error}</div>
-  if (!world) return <div className="flex justify-center py-20"><LoadingSpinner size="lg" /></div>
+  if (!world) return <PageSkeleton />
 
   const index = world.risk_index
+  const words = query.trim().toLowerCase()
+  const headlines = world.headlines.filter((item) => !words || `${item.title} ${item.source} ${item.topics.join(' ')}`.toLowerCase().includes(words))
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <div>
-        <h1 className="flex items-center gap-2 text-xl font-bold text-white">
-          <Globe className="h-5 w-5 text-accent-blue" />
-          World &amp; Geopolitics
-        </h1>
-        <p className="mt-0.5 text-sm text-gray-400">World tension, the headlines behind it, and the markets people watch for it.</p>
-      </div>
+      <PageHeader
+        eyebrow="World desk" icon={Globe} title="World &" accent="geopolitics"
+        description="World tension, the headlines behind it, and the markets people watch for it."
+      />
 
       <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
-        <div className="card space-y-3">
+        <Reveal className="card space-y-4">
           <h2 className="text-lg font-semibold text-white">Geopolitical risk</h2>
           {index ? (
             <>
               <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                <p className="text-3xl font-bold text-white">{Math.round(index.week_average)}</p>
+                <p className="font-display text-6xl font-light leading-none text-white"><AnimatedNumber value={index.week_average} from={0} duration={1.2} /></p>
                 <p className="text-sm text-gray-300">
                   <span className="capitalize">{index.level}</span> and {index.trend}. Higher than {Math.round(index.percentile_10y)}% of the last 10 years.
                 </p>
+              </div>
+              <div>
+                <div className="relative">
+                  <Meter value={index.percentile_10y} className="h-2 bg-surface-hover" style={{ background: 'linear-gradient(90deg, #065f46, #34d399)' }} />
+                  {[25, 50, 75].map((mark) => <span key={mark} className="absolute inset-y-0 w-px bg-surface-card" style={{ left: `${mark}%` }} />)}
+                </div>
+                <p className="mt-1.5 flex justify-between text-xs text-gray-400"><span>Calmest day in 10 years</span><span>Tensest</span></p>
               </div>
               <TrendLine
                 data={index.history}
@@ -70,15 +86,15 @@ export default function WorldPage() {
           ) : (
             <p className="text-sm text-gray-400">The risk index is unavailable right now. It is tried again every 10 minutes.</p>
           )}
-        </div>
+        </Reveal>
 
-        <div className="card space-y-3">
+        <Reveal delay={0.08} className="card space-y-3">
           <h2 className="flex items-center gap-2 text-lg font-semibold text-white">
             <Activity className="h-5 w-5 text-accent-blue" />
             Markets to watch
           </h2>
           <p className="text-xs text-gray-400">Likely size of the next day&apos;s move, compared with each market&apos;s usual day.</p>
-          {markets === null && <LoadingSpinner />}
+          {markets === null && WATCHED.map((asset) => <Skeleton key={asset} className="h-9" />)}
           {markets?.length === 0 && <p className="text-sm text-gray-400">Market data is unavailable right now.</p>}
           {markets?.length > 0 && (
             <table className="w-full text-sm">
@@ -91,18 +107,23 @@ export default function WorldPage() {
               </thead>
               <tbody>
                 {markets.map((row) => (
-                  <tr key={row.asset} className="border-b border-surface-border/50">
+                  <tr key={row.asset} className="group border-b border-surface-border/50 transition-colors hover:bg-surface-hover/50">
                     <td className="py-2">
-                      <Link to={`/predict?asset=${row.asset}`} className="font-medium text-white hover:underline">{row.name}</Link>
+                      <Link to={`/predict?asset=${row.asset}`} className="font-medium text-white transition-colors group-hover:text-ember-400">{row.name}</Link>
                     </td>
                     <td className="py-2 text-right font-mono text-gray-200">±{row.horizons[0].expected_move_pct.toFixed(1)}%</td>
-                    <td className="py-2 text-right font-mono text-gray-200">{row.versus_usual}×</td>
+                    <td className="py-2 pl-4">
+                      <div className="flex items-center justify-end gap-2 font-mono text-gray-200">
+                        <Meter value={(row.versus_usual / Math.max(...markets.map((market) => market.versus_usual))) * 100} className="h-1.5 w-14 bg-surface-hover" barClassName="bg-ember-500" />
+                        {row.versus_usual}×
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           )}
-        </div>
+        </Reveal>
       </div>
 
       <div className="card space-y-4">
@@ -111,34 +132,36 @@ export default function WorldPage() {
             <Newspaper className="h-5 w-5 text-accent-blue" />
             Headlines
           </h2>
-          <div className="flex flex-wrap gap-2">
-            {['', ...world.topics].map((name) => (
-              <button
-                key={name || 'all'}
-                type="button"
-                aria-pressed={topic === name}
-                onClick={() => setTopic(name)}
-                className={`rounded-full px-3 py-1 text-xs font-medium ${topic === name ? 'bg-accent-blue/20 text-white' : 'bg-surface-hover text-gray-400 hover:text-white'}`}
-              >
-                {name || 'All'}
-              </button>
-            ))}
-          </div>
+          <label className="relative">
+            <span className="sr-only">Search the headlines</span>
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-parchment-faint" />
+            <input className="input w-56 py-2 pl-9" placeholder="Search the headlines" value={query} onChange={(event) => setQuery(event.target.value)} />
+          </label>
         </div>
+        <SegmentedControl
+          size="sm" label="Topic" value={topic} onChange={setTopic}
+          options={[{ value: '', label: 'All' }, ...world.topics.map((name) => ({ value: name, label: name }))]}
+        />
         {error && <p className="text-sm text-red-300">{error}</p>}
-        {world.headlines.length === 0 && <p className="text-sm text-gray-400">No matching headlines right now.</p>}
-        <ul className="divide-y divide-surface-border/50">
-          {world.headlines.map((item) => (
-            <li key={item.url} className="py-3">
-              <a href={item.url} target="_blank" rel="noreferrer" className="text-sm font-medium text-white hover:underline">
-                {item.title} <ExternalLink className="inline h-3 w-3 text-gray-400" />
-              </a>
-              <p className="mt-1 text-xs text-gray-400">
-                {item.source} · {formatTime(item.published_at)} · {item.topics.join(', ')}
-                {item.markets_to_watch.length > 0 && ` · Often watched: ${item.markets_to_watch.join(', ')}`}
-              </p>
-            </li>
-          ))}
+        {headlines.length === 0 && <p className="text-sm text-gray-400">No matching headlines right now.</p>}
+        <ul className={`divide-y divide-surface-border/50 transition-opacity duration-200 ${switching ? 'opacity-40' : ''}`} aria-busy={switching}>
+          <AnimatePresence initial={false} mode="popLayout">
+            {headlines.map((item) => (
+              <motion.li
+                key={item.url} layout="position" transition={SPRING}
+                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.1 } }}
+                className="group relative -mx-3 px-3 py-3 transition-colors hover:bg-surface-hover/50"
+              >
+                <a href={item.url} target="_blank" rel="noreferrer" className="text-sm font-medium text-white transition-colors after:absolute after:inset-0 group-hover:text-ember-300">
+                  {item.title} <ExternalLink className="inline h-3 w-3 text-gray-400" />
+                </a>
+                <p className="mt-1 text-xs text-gray-400">
+                  {item.source} · {formatTime(item.published_at)} · {item.topics.join(', ')}
+                  {item.markets_to_watch.length > 0 && ` · Often watched: ${item.markets_to_watch.join(', ')}`}
+                </p>
+              </motion.li>
+            ))}
+          </AnimatePresence>
         </ul>
         {world.unavailable.length > 0 && (
           <p className="text-xs text-gray-400">Not available right now: {world.unavailable.join(', ')}.</p>

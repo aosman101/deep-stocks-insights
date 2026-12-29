@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { scannerApi, marketApi } from '../services/api'
+import { errorText } from '../lib/errorText'
 import SignalBadge from '../components/ui/SignalBadge'
 import LoadingSpinner from '../components/ui/LoadingSpinner'
 import DivergingBar from '../components/ui/DivergingBar'
@@ -318,7 +319,7 @@ export default function AIInsightsPage() {
       const res = await scannerApi.run(assetType, 40)
       if (scan === latestScan.current) setResult(res.data)
     } catch (e) {
-      if (scan === latestScan.current) setError(e.response?.data?.detail ?? 'Scanner failed. Try again.')
+      if (scan === latestScan.current) setError(errorText(e, 'Scanner failed. Try again.'))
     } finally {
       if (scan === latestScan.current) setLoading(false)
     }

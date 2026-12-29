@@ -1,10 +1,15 @@
 import { useState, useEffect } from 'react'
 import api, { adminApi, scannerApi } from '../services/api'
 import { useToast } from '../context/ToastContext'
-import LoadingSpinner from '../components/ui/LoadingSpinner'
+import { Reveal } from '../components/motion/Reveal'
+import ConfirmDialog from '../components/ui/ConfirmDialog'
+import PageHeader from '../components/ui/PageHeader'
+import SegmentedControl from '../components/ui/SegmentedControl'
+import { Skeleton } from '../components/ui/Skeleton'
+import { errorText } from '../lib/errorText'
 import {
   ShieldCheck, Users, Cpu, RefreshCw, Trash2,
-  UserCheck, UserX, ChevronDown, Play, CheckCircle2, XCircle,
+  UserCheck, UserX, Play, Search, CheckCircle2, XCircle,
 } from 'lucide-react'
 
 function UserRow({ user, onToggle, onDelete, onChangeRole }) {
@@ -37,6 +42,7 @@ function UserRow({ user, onToggle, onDelete, onChangeRole }) {
           <button
             onClick={() => onToggle(user.id, user.is_active)}
             title={user.is_active ? 'Deactivate' : 'Activate'}
+            aria-label={`${user.is_active ? 'Deactivate' : 'Activate'}: ${user.username}`}
             className="p-1.5 rounded hover:bg-surface text-gray-400 hover:text-white transition-colors"
           >
             {user.is_active ? <UserX className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
@@ -44,13 +50,15 @@ function UserRow({ user, onToggle, onDelete, onChangeRole }) {
           <button
             onClick={() => onChangeRole(user.id, user.role === 'admin' ? 'user' : 'admin')}
             title="Toggle admin"
+            aria-label={`Toggle admin: ${user.username}`}
             className="p-1.5 rounded hover:bg-surface text-gray-400 hover:text-yellow-400 transition-colors"
           >
             <ShieldCheck className="w-4 h-4" />
           </button>
           <button
-            onClick={() => onDelete(user.id)}
+            onClick={() => onDelete(user)}
             title="Deactivate user"
+            aria-label={`Deactivate user: ${user.username}`}
             className="p-1.5 rounded hover:bg-surface text-gray-400 hover:text-red-400 transition-colors"
           >
             <Trash2 className="w-4 h-4" />
@@ -74,7 +82,7 @@ function TrainingPanel({ deepAssets = [] }) {
       const res = await scannerApi.trainAll(assetType)
       setTrainMsg(`✓ Training queued for ${res.data.symbols?.length ?? '?'} assets in background`)
     } catch (e) {
-      setTrainMsg('✗ ' + (e.response?.data?.detail ?? 'Training failed'))
+      setTrainMsg('✗ ' + (errorText(e, 'Training failed')))
     } finally {
       setTraining(false)
     }
@@ -125,17 +133,10 @@ function TrainingPanel({ deepAssets = [] }) {
           <p className="text-sm font-medium text-white mb-1">LightGBM Models</p>
           <p className="text-xs text-gray-400 mb-3">Train all assets in background (usually a few seconds each)</p>
           <div className="flex items-center gap-2 mb-3">
-            {['all','crypto','stocks'].map(t => (
-              <button
-                key={t}
-                onClick={() => setAssetType(t)}
-                className={`px-3 py-1 rounded text-xs font-medium capitalize transition-colors ${
-                  assetType === t ? 'bg-accent-blue text-white' : 'bg-surface border border-surface-border text-gray-400'
-                }`}
-              >
-                {t}
-              </button>
-            ))}
+            <SegmentedControl
+              size="sm" label="Assets to train" value={assetType} onChange={setAssetType}
+              options={[{ value: 'all', label: 'All' }, { value: 'crypto', label: 'Crypto' }, { value: 'stocks', label: 'Stocks' }]}
+            />
           </div>
           <button
             onClick={handleTrainAll}
@@ -194,6 +195,8 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(true)
   const [error,   setError]   = useState('')
   const [health,  setHealth]  = useState(null)
+  const [query, setQuery] = useState('')
+  const [confirming, setConfirming] = useState(null)
 
   const fetchUsers = async () => {
     setLoading(true)
@@ -201,7 +204,7 @@ export default function AdminPage() {
       const res = await adminApi.getUsers()
       setUsers(res.data?.users ?? [])
     } catch (e) {
-      setError(e.response?.data?.detail ?? 'Failed to load users')
+      setError(errorText(e, 'Failed to load users'))
     } finally {
       setLoading(false)
     }
@@ -225,18 +228,24 @@ export default function AdminPage() {
       setUsers(u => u.map(x => x.id === id ? { ...x, is_active: !isActive } : x))
       toast.success(isActive ? 'User deactivated' : 'User activated')
     } catch (e) {
-      toast.error('Failed: ' + (e.response?.data?.detail ?? e.message))
+      toast.error('Failed: ' + errorText(e, e.message))
     }
   }
 
+  const askToDeactivate = (user) => setConfirming({
+    title: `Deactivate ${user.username}?`,
+    body: 'They will not be able to sign in until you activate the account again.',
+    action: 'Deactivate',
+    onConfirm: () => handleDelete(user.id),
+  })
+
   const handleDelete = async (id) => {
-    if (!confirm('Deactivate this user account?')) return
     try {
       await adminApi.deleteUser(id)
       setUsers(u => u.map(x => x.id === id ? { ...x, is_active: false } : x))
       toast.success('User account deactivated')
     } catch (e) {
-      toast.error('Failed: ' + (e.response?.data?.detail ?? e.message))
+      toast.error('Failed: ' + errorText(e, e.message))
     }
   }
 
@@ -246,26 +255,23 @@ export default function AdminPage() {
       setUsers(u => u.map(x => x.id === id ? { ...x, role: newRole } : x))
       toast.success(`Role changed to ${newRole}`)
     } catch (e) {
-      toast.error('Failed: ' + (e.response?.data?.detail ?? e.message))
+      toast.error('Failed: ' + errorText(e, e.message))
     }
   }
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
-      <div className="flex items-center gap-2">
-        <ShieldCheck className="w-6 h-6 text-yellow-400" />
-        <h1 className="text-xl font-bold text-white">Admin Panel</h1>
-      </div>
+      <PageHeader eyebrow="Restricted" icon={ShieldCheck} title="Control" accent="panel" description="Site health, model training and user accounts." />
 
       {/* Health check */}
       {health && (
-        <div className="card">
+        <Reveal className="card">
           <h2 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
             <Cpu className="w-4 h-4 text-green-400" />
             System Health
           </h2>
           <div className="flex items-center gap-2 mb-3">
-            <span className={`w-2 h-2 rounded-full ${health.status === 'healthy' ? 'bg-green-400' : 'bg-red-400'}`} />
+            <span className={`h-2 w-2 rounded-full ${health.status === 'healthy' ? 'animate-pulse bg-green-400' : 'bg-red-400'}`} />
             <span className="text-sm text-white capitalize">{health.status}</span>
           </div>
           <div className="grid grid-cols-3 gap-3">
@@ -287,7 +293,7 @@ export default function AdminPage() {
               </div>
             ))}
           </div>
-        </div>
+        </Reveal>
       )}
 
       {/* Training panel */}
@@ -295,15 +301,21 @@ export default function AdminPage() {
 
       {/* User management */}
       <div className="card p-0 overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-surface-border">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-surface-border">
           <h2 className="text-sm font-semibold text-white flex items-center gap-2">
             <Users className="w-4 h-4 text-accent-blue" />
             User Management
           </h2>
           <div className="flex items-center gap-2">
+            <label className="relative">
+              <span className="sr-only">Find a user</span>
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-parchment-faint" />
+              <input className="input w-44 py-1.5 pl-8 text-xs" placeholder="Find a user" value={query} onChange={(event) => setQuery(event.target.value)} />
+            </label>
             <span className="text-xs text-gray-500">{users.length} users</span>
             <button
               onClick={fetchUsers}
+              aria-label="Refresh users"
               className="p-1.5 rounded hover:bg-surface-hover text-gray-400 hover:text-white transition-colors"
             >
               <RefreshCw className="w-3.5 h-3.5" />
@@ -312,9 +324,7 @@ export default function AdminPage() {
         </div>
 
         {loading ? (
-          <div className="flex items-center justify-center py-12">
-            <LoadingSpinner />
-          </div>
+          <div className="space-y-3 p-4">{[0, 1, 2].map((row) => <Skeleton key={row} className="h-10" />)}</div>
         ) : error ? (
           <p className="text-center text-red-400 text-sm py-8">{error}</p>
         ) : (
@@ -332,12 +342,12 @@ export default function AdminPage() {
                 </tr>
               </thead>
               <tbody>
-                {users.map(u => (
+                {users.filter(u => `${u.username} ${u.email} ${u.full_name ?? ''}`.toLowerCase().includes(query.trim().toLowerCase())).map(u => (
                   <UserRow
                     key={u.id}
                     user={u}
                     onToggle={handleToggle}
-                    onDelete={handleDelete}
+                    onDelete={askToDeactivate}
                     onChangeRole={handleChangeRole}
                   />
                 ))}
@@ -346,6 +356,7 @@ export default function AdminPage() {
           </div>
         )}
       </div>
+      <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
     </div>
   )
 }

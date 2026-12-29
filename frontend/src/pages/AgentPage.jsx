@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { agentApi, marketApi } from '../services/api'
+import { errorText } from '../lib/errorText'
 import { useToast } from '../context/ToastContext'
 import {
   BarChart3,
@@ -316,7 +317,7 @@ function SessionDetail({ sessionId, onBack, onSessionsChanged }) {
       )
       setDecisions(decisionsResponse.data ?? [])
     } catch (error) {
-      addToast(error.response?.data?.detail || 'Failed to load agent session', 'error')
+      addToast(errorText(error, 'Failed to load agent session'), 'error')
     } finally {
       setLoading(false)
       setRefreshing(false)
@@ -342,7 +343,7 @@ function SessionDetail({ sessionId, onBack, onSessionsChanged }) {
       await Promise.all([loadSession(), syncParentSessions()])
       addToast(`Session ${nextStatus}`, 'success')
     } catch (error) {
-      addToast(error.response?.data?.detail || 'Failed to update session', 'error')
+      addToast(errorText(error, 'Failed to update session'), 'error')
     } finally {
       setActionName('')
     }
@@ -360,7 +361,7 @@ function SessionDetail({ sessionId, onBack, onSessionsChanged }) {
       )
       await Promise.all([loadSession(), syncParentSessions()])
     } catch (error) {
-      addToast(error.response?.data?.detail || 'Cycle failed', 'error')
+      addToast(errorText(error, 'Cycle failed'), 'error')
     } finally {
       setRunningCycle(false)
     }
@@ -382,7 +383,7 @@ function SessionDetail({ sessionId, onBack, onSessionsChanged }) {
       await syncParentSessions()
       onBack()
     } catch (error) {
-      addToast(error.response?.data?.detail || 'Failed to delete session', 'error')
+      addToast(errorText(error, 'Failed to delete session'), 'error')
     } finally {
       setActionName('')
     }
@@ -399,7 +400,7 @@ function SessionDetail({ sessionId, onBack, onSessionsChanged }) {
       addToast(`Closed ${trade.asset} at market`, 'success')
       await Promise.all([loadSession(), syncParentSessions()])
     } catch (error) {
-      addToast(error.response?.data?.detail || 'Failed to close trade', 'error')
+      addToast(errorText(error, 'Failed to close trade'), 'error')
     } finally {
       setClosingTradeId(null)
     }
@@ -709,7 +710,7 @@ export default function AgentPage() {
       const response = await agentApi.getSessions()
       setSessions(response.data ?? [])
     } catch (error) {
-      addToast(error.response?.data?.detail || 'Failed to load agent sessions', 'error')
+      addToast(errorText(error, 'Failed to load agent sessions'), 'error')
       setSessions([])
     } finally {
       setLoading(false)
@@ -744,7 +745,7 @@ export default function AgentPage() {
       await loadSessions()
       return true
     } catch (error) {
-      addToast(error.response?.data?.detail || 'Failed to create session', 'error')
+      addToast(errorText(error, 'Failed to create session'), 'error')
       return false
     }
   }
@@ -758,7 +759,7 @@ export default function AgentPage() {
       addToast(`Session ${nextStatus}`, 'success')
       await loadSessions()
     } catch (error) {
-      addToast(error.response?.data?.detail || 'Failed to update session', 'error')
+      addToast(errorText(error, 'Failed to update session'), 'error')
     } finally {
       setActionId('')
     }
@@ -781,7 +782,7 @@ export default function AgentPage() {
       if (selectedSessionId === session.id) setSelectedSessionId(null)
       await loadSessions()
     } catch (error) {
-      addToast(error.response?.data?.detail || 'Failed to delete session', 'error')
+      addToast(errorText(error, 'Failed to delete session'), 'error')
     } finally {
       setActionId('')
     }
