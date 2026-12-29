@@ -39,8 +39,8 @@ function RangeBar({ row, price, widest, focus }) {
   }
   return (
     <div ref={track} className="relative h-4" aria-hidden="true">
-      {span(row.range_90, focus === '50' ? 'bg-emerald-500/10' : focus === '90' ? 'bg-emerald-500/60' : 'bg-emerald-500/25', 0.1)}
-      {span(row.range_50, focus === '90' ? 'bg-emerald-500/60' : focus === '50' ? 'bg-emerald-400' : 'bg-emerald-500/70', 0.3)}
+      {span(row.range_90, focus === '50' ? 'bg-ember-500/10' : focus === '90' ? 'bg-ember-500/60' : 'bg-ember-500/25', 0.1)}
+      {span(row.range_50, focus === '90' ? 'bg-ember-500/60' : focus === '50' ? 'bg-ember-400' : 'bg-ember-500/70', 0.3)}
       <div className="absolute -inset-y-1 left-1/2 w-0.5 -translate-x-1/2 bg-parchment" />
     </div>
   )
@@ -56,7 +56,7 @@ function HorizonCard({ row, data, widest }) {
   return (
     <StaggerItem className="panel-hover space-y-3 px-4 py-4">
       <p className="eyebrow">{HORIZON_LABELS[row.horizon]}</p>
-      <p className="font-display text-4xl font-light leading-none text-parchment">
+      <p className="font-display text-4xl font-semibold leading-none text-parchment">
         <AnimatedNumber value={row.expected_move_pct} from={0} format={(value) => `±${value.toFixed(1)}%`} />
       </p>
       <p className="text-xs text-parchment-muted">typical move, about {formatPrice(row.expected_move, data.current_price)}</p>
@@ -102,7 +102,7 @@ export default function MoveForecast({ data, error, loading }) {
           </p>
         </div>
         <div className="text-right">
-          <p className="text-xs uppercase tracking-wider text-gray-400">Movement now</p>
+          <p className="text-xs text-gray-400">Movement now</p>
           <p className="text-lg font-semibold capitalize text-white">{data.level}</p>
           <p className="text-xs text-gray-400">{data.versus_usual}× its usual day</p>
         </div>

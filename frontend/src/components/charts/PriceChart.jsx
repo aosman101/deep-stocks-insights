@@ -158,7 +158,7 @@ export default function PriceChart({ data = [], height = 320, showSMA = true, sh
             />
           ))}
           {drag && drag.from !== drag.to && (
-            <ReferenceArea x1={Math.min(drag.from, drag.to)} x2={Math.max(drag.from, drag.to)} fill={CHART.up} fillOpacity={0.14} stroke={CHART.up} strokeOpacity={0.6} />
+            <ReferenceArea x1={Math.min(drag.from, drag.to)} x2={Math.max(drag.from, drag.to)} fill={CHART.brand} fillOpacity={0.14} stroke={CHART.brand} strokeOpacity={0.6} />
           )}
         </ComposedChart>
       </ResponsiveContainer>

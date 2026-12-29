@@ -57,12 +57,12 @@ export default function AuthLayout({ tag, title, subtitle, children }) {
             <div className="flex h-8 w-8 items-center justify-center border border-ember-500/60"><div className="h-1.5 w-1.5 animate-pulse bg-ember-500" /></div>
             <div className="leading-none">
               <div className="eyebrow">Research Terminal</div>
-              <div className="mt-1 font-display text-lg tracking-tight">Deep Stock <span className="italic text-ember-500">Insights</span></div>
+              <div className="mt-1 font-display font-semibold text-lg ">Deep Stock <span className="italic text-ember-500">Insights</span></div>
             </div>
           </div>
 
           <Stagger gap={0.1} delay={0.1} className="relative flex max-w-2xl flex-1 flex-col py-10 lg:justify-center lg:py-20">
-            <StaggerItem as="h2" className="font-display text-display-sm font-light tracking-tightest sm:text-display-md lg:text-display-lg">
+            <StaggerItem as="h2" className="font-display text-display-sm font-semibold tracking-tightest sm:text-display-md lg:text-display-lg">
               Forecasts,<br /><span className="italic text-ember-500">rigorously</span> composed.
             </StaggerItem>
             <StaggerItem as="p" className="mt-8 max-w-lg text-base leading-relaxed text-parchment-dim lg:text-lg">
@@ -73,13 +73,13 @@ export default function AuthLayout({ tag, title, subtitle, children }) {
               {FACTS.map((fact) => (
                 <div key={fact.label} className="border-l border-surface-border pl-4">
                   <div className="eyebrow">{fact.label}</div>
-                  <div className="mt-1 font-display text-3xl"><AnimatedNumber value={fact.value} from={0} duration={1.4} format={(value) => `${Math.round(value)}${fact.unit ?? ''}`} /></div>
-                  <div className="mt-1 font-mono text-[10px] uppercase tracking-wider text-parchment-faint">{fact.sub}</div>
+                  <div className="mt-1 font-display font-semibold text-3xl"><AnimatedNumber value={fact.value} from={0} duration={1.4} format={(value) => `${Math.round(value)}${fact.unit ?? ''}`} /></div>
+                  <div className="mt-1 text-xs text-parchment-faint">{fact.sub}</div>
                 </div>
               ))}
             </StaggerItem>
           </Stagger>
-          <div className="relative font-mono text-[10px] uppercase tracking-[0.22em] text-parchment-faint">A Birkbeck Research Project · Est. 2026</div>
+          <div className="relative text-xs text-parchment-faint">A Birkbeck Research Project · Est. 2026</div>
         </div>
 
         <div className="order-1 flex min-h-screen min-w-0 items-center justify-center p-8 lg:order-2 lg:min-h-0 lg:p-12">

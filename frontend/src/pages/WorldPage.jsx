@@ -49,8 +49,8 @@ export default function WorldPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <PageHeader
-        eyebrow="World desk" icon={Globe} title="World &" accent="geopolitics"
-        description="World tension, the headlines behind it, and the markets people watch for it."
+        title="World news and markets"
+        description="Global tension today, the latest headlines, and how far the markets people watch could move."
       />
 
       <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
@@ -59,14 +59,14 @@ export default function WorldPage() {
           {index ? (
             <>
               <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                <p className="font-display text-6xl font-light leading-none text-white"><AnimatedNumber value={index.week_average} from={0} duration={1.2} /></p>
+                <p className="font-display text-6xl font-semibold leading-none text-white"><AnimatedNumber value={index.week_average} from={0} duration={1.2} /></p>
                 <p className="text-sm text-gray-300">
                   <span className="capitalize">{index.level}</span> and {index.trend}. Higher than {Math.round(index.percentile_10y)}% of the last 10 years.
                 </p>
               </div>
               <div>
                 <div className="relative">
-                  <Meter value={index.percentile_10y} className="h-2 bg-surface-hover" style={{ background: 'linear-gradient(90deg, #065f46, #34d399)' }} />
+                  <Meter value={index.percentile_10y} className="h-2 bg-surface-hover" style={{ background: 'linear-gradient(90deg, #6ea0ff, #b597f2 40%, #f29fb0 70%, #f9c27a)' }} />
                   {[25, 50, 75].map((mark) => <span key={mark} className="absolute inset-y-0 w-px bg-surface-card" style={{ left: `${mark}%` }} />)}
                 </div>
                 <p className="mt-1.5 flex justify-between text-xs text-gray-400"><span>Calmest day in 10 years</span><span>Tensest</span></p>

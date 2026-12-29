@@ -8,7 +8,7 @@ export default function DivergingBar({ score, range = 1, className = 'h-2', dela
   const up = score >= 0
   const [track, seen] = useSeen()
   return (
-    <div ref={track} className={`relative overflow-hidden bg-surface-deep ${className}`} aria-hidden="true">
+    <div ref={track} className={`relative overflow-hidden rounded-full bg-surface-deep ${className}`} aria-hidden="true">
       <motion.div
         className={`absolute inset-y-0 w-1/2 ${up ? 'left-1/2 origin-left bg-bull' : 'right-1/2 origin-right bg-bear'}`}
         initial={{ scaleX: 0 }} animate={{ scaleX: seen ? share : 0 }}

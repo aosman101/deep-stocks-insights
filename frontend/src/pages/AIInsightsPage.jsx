@@ -53,7 +53,7 @@ function SentimentGauge({ buyCount, sellCount, holdCount, bias }) {
     <div className="card">
       <h2 className="text-sm font-semibold text-white mb-4 flex items-center gap-2">
         <Gauge className="w-4 h-4 text-accent-blue" />
-        Market Sentiment
+        Market sentiment
       </h2>
       <div className="mb-3 flex h-6 gap-0.5" aria-hidden="true">
         {[['bg-green-500', buyPct], ['bg-yellow-500', holdPct], ['bg-red-500', sellPct]].filter(([, share]) => share > 0).map(([tone, share], index) => (
@@ -350,8 +350,8 @@ export default function AIInsightsPage() {
   return (
     <div className="max-w-6xl mx-auto space-y-6">
       <PageHeader
-        eyebrow="Scanner" icon={Sparkles} title="AI" accent="insights"
-        description={`LightGBM and indicator scores across ${result?.total_scanned ?? 'all'} assets. These are experimental signals, not proven calls.`}
+        title="AI market insights"
+        description={`Model and indicator scores for ${result?.total_scanned ?? 'all'} assets, ranked. These signals are experimental, not proven calls.`}
       >
           <SegmentedControl label="Assets to scan" options={ASSET_TYPES} value={assetType} onChange={setAssetType} />
           <button
@@ -361,7 +361,7 @@ export default function AIInsightsPage() {
             className="btn-ghost"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            Re-scan
+            Scan again
           </button>
       </PageHeader>
 
@@ -404,21 +404,21 @@ export default function AIInsightsPage() {
               <StaggerItem className="card flex items-center gap-3">
                 <TrendingUp className="w-5 h-5 text-green-400 flex-shrink-0" />
                 <div>
-                  <p className="text-xs text-gray-400">Buy Signals</p>
+                  <p className="text-xs text-gray-400">Buy signals</p>
                   <p className="text-xl font-bold text-green-400"><AnimatedNumber value={result.summary.buy_count} from={0} /></p>
                 </div>
               </StaggerItem>
               <StaggerItem className="card flex items-center gap-3">
                 <Minus className="w-5 h-5 text-yellow-400 flex-shrink-0" />
                 <div>
-                  <p className="text-xs text-gray-400">Hold Signals</p>
+                  <p className="text-xs text-gray-400">Hold signals</p>
                   <p className="text-xl font-bold text-yellow-400"><AnimatedNumber value={result.summary.hold_count} from={0} /></p>
                 </div>
               </StaggerItem>
               <StaggerItem className="card flex items-center gap-3">
                 <TrendingDown className="w-5 h-5 text-red-400 flex-shrink-0" />
                 <div>
-                  <p className="text-xs text-gray-400">Sell Signals</p>
+                  <p className="text-xs text-gray-400">Sell signals</p>
                   <p className="text-xl font-bold text-red-400"><AnimatedNumber value={result.summary.sell_count} from={0} /></p>
                 </div>
               </StaggerItem>
@@ -440,7 +440,7 @@ export default function AIInsightsPage() {
                 <div>
                   <h2 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
                     <ArrowUpRight className="w-4 h-4 text-green-400" />
-                    Biggest Predicted Gainers
+                    Largest forecast gains
                   </h2>
                   <Stagger className="grid grid-cols-2 gap-3">
                     {topGainers.map((r, i) => (
@@ -454,7 +454,7 @@ export default function AIInsightsPage() {
                 <div>
                   <h2 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
                     <ArrowDownRight className="w-4 h-4 text-red-400" />
-                    Biggest Predicted Decliners
+                    Largest forecast falls
                   </h2>
                   <Stagger className="grid grid-cols-2 gap-3">
                     {topLosers.map((r, i) => (
@@ -466,12 +466,12 @@ export default function AIInsightsPage() {
             </div>
           )}
 
-          {/* ─── Market Heatmap ─── */}
+          {/* ─── Market heatmap ─── */}
           <Reveal className="card">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-white flex items-center gap-2">
                 <Grid3X3 className="w-4 h-4 text-accent-blue" />
-                Market Heatmap
+                Market heatmap
               </h2>
               <div className="flex items-center gap-2 text-xs text-gray-500">
                 <span className="flex items-center gap-1"><span className="w-3 h-2 rounded-sm bg-green-500/40 inline-block" /> Bullish</span>
@@ -500,7 +500,7 @@ export default function AIInsightsPage() {
             <Reveal className="card">
               <h2 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
                 <Zap className="w-4 h-4 text-yellow-400" />
-                Top AI-Ranked Opportunities
+                Highest-ranked assets
               </h2>
               <Stagger className="space-y-3">
                 {result.top_opportunities.map((r, i) => (
@@ -527,12 +527,12 @@ export default function AIInsightsPage() {
             </Reveal>
           )}
 
-          {/* ─── Sector Breakdown ─── */}
+          {/* ─── Strength by sector ─── */}
           {result.sector_breakdown && Object.keys(result.sector_breakdown).length > 0 && (
             <div className="card">
               <h2 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
                 <Activity className="w-4 h-4 text-accent-blue" />
-                Sector Breakdown
+                Strength by sector
               </h2>
               <div className="space-y-2.5">
                 {Object.entries(result.sector_breakdown)

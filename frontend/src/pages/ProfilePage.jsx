@@ -82,11 +82,11 @@ export default function ProfilePage() {
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
-      <PageHeader eyebrow="Your account" icon={User} title="Your" accent="profile" description="Your details and password." />
+      <PageHeader title="Your profile" description="Manage your details and password." />
 
       {/* Account info (read-only) */}
       <div className="card">
-        <h2 className="text-sm font-semibold text-white mb-4">Account Information</h2>
+        <h2 className="text-sm font-semibold text-white mb-4">Account details</h2>
         <Stagger className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <StaggerItem className="panel-hover flex items-center gap-3 px-4 py-3">
             <User className="w-4 h-4 text-gray-400 flex-shrink-0" />
@@ -123,7 +123,7 @@ export default function ProfilePage() {
 
       {/* Edit profile */}
       <Reveal><form onSubmit={handleProfileSave} className="card space-y-4">
-        <h2 className="text-sm font-semibold text-white">Edit Profile</h2>
+        <h2 className="text-sm font-semibold text-white">Edit profile</h2>
 
         <div>
           <label htmlFor="profile-name" className="flex items-center gap-2 text-xs text-gray-400 mb-1 font-medium">
@@ -168,7 +168,7 @@ export default function ProfilePage() {
         <div className="flex justify-end">
           <button type="submit" disabled={saving || unchanged} className="btn-primary text-sm">
             <Save className="w-4 h-4" />
-            {saving ? 'Saving…' : unchanged ? 'Saved' : 'Save Profile'}
+            {saving ? 'Saving…' : unchanged ? 'Saved' : 'Save changes'}
           </button>
         </div>
       </form></Reveal>
@@ -177,7 +177,7 @@ export default function ProfilePage() {
       <Reveal><form onSubmit={handlePasswordChange} className="card space-y-4">
         <h2 className="text-sm font-semibold text-white flex items-center gap-2">
           <Lock className="w-4 h-4 text-yellow-400" />
-          Change Password
+          Change password
         </h2>
 
         <PasswordField
@@ -198,7 +198,7 @@ export default function ProfilePage() {
         <div className="flex justify-end">
           <button type="submit" disabled={pwSaving} className="btn-ghost text-sm border border-yellow-500/30 text-yellow-400 hover:bg-yellow-500/10">
             <Lock className="w-4 h-4" />
-            {pwSaving ? 'Changing...' : 'Change Password'}
+            {pwSaving ? 'Changing...' : 'Change password'}
           </button>
         </div>
       </form></Reveal>

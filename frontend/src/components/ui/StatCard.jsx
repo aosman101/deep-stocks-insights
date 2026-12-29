@@ -8,7 +8,7 @@ export default function StatCard({ title, value, sub, trend, icon: Icon, accent 
         {Icon && <Icon className="h-4 w-4 text-parchment-faint" aria-hidden="true" />}
       </div>
       <div>
-        <div className="font-display text-2xl leading-none text-parchment">{value ?? '—'}</div>
+        <div className="font-display font-semibold text-2xl leading-none text-parchment">{value ?? '—'}</div>
         {sub && (
           <p className={`mt-1.5 text-sm ${isUp ? 'stat-up' : isDown ? 'stat-down' : 'text-parchment-muted'}`}>
             {isUp ? '▲ ' : isDown ? '▼ ' : ''}{sub}

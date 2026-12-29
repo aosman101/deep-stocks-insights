@@ -7,6 +7,7 @@ import CommandPalette from './CommandPalette'
 import PageErrorBoundary from './PageErrorBoundary'
 import { PageSkeleton } from '../ui/Skeleton'
 import { EASE } from '../../lib/motion'
+import { tintFor } from '../../lib/siteMap'
 
 export default function AppShell() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -29,13 +30,12 @@ export default function AppShell() {
   const closeSearch = useCallback(() => setSearchOpen(false), [])
 
   return (
-    <div className="relative flex h-screen overflow-hidden bg-surface">
+    <div className="tinted relative flex h-screen overflow-hidden bg-surface" style={{ '--tint': tintFor(pathname) }}>
       <a href="#main" className="sr-only z-[99] bg-ember-500 px-4 py-2 text-sm font-semibold text-surface focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
         Skip to content
       </a>
       <div className="grain-overlay" />
       <div className="ambient pointer-events-none fixed inset-0 z-0" />
-      <div className="scanlines pointer-events-none fixed inset-0 z-0" />
 
       <div className="relative z-10 flex h-full w-full">
         <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />

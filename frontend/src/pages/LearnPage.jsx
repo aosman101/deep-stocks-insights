@@ -37,8 +37,8 @@ const TRADING_CONCEPTS = [
     id: 'market-framework',
     title: 'Market Framework',
     icon: Layers,
-    color: 'text-emerald-400',
-    bg: 'bg-emerald-500/10 border-emerald-500/20',
+    color: 'text-ember-400',
+    bg: 'bg-ember-500/10 border-ember-500/20',
     summary: 'Start with regime, trend, and macro before worrying about precise entries.',
     content: [
       {
@@ -356,14 +356,14 @@ export default function LearnPage() {
   return (
     <div className="max-w-5xl mx-auto space-y-8">
       <PageHeader
-        eyebrow="Learning desk" icon={BookOpen} title="Learn &" accent="markets"
-        description="Live context, the ideas that matter, a short list of indicators worth knowing, and a quiz to check yourself."
+        title="Learn the markets"
+        description="The core ideas, the indicators worth knowing and a short quiz, alongside today’s prices."
       />
 
       <section>
         <h2 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
           <Globe className="w-4 h-4 text-accent-blue" />
-          Market Snapshot
+          Prices today
         </h2>
 
         {quotesLoading ? (
@@ -423,8 +423,8 @@ export default function LearnPage() {
 
             <div className="card">
               <div className="flex items-center justify-between mb-3">
-                <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Macro Panel</h3>
-                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-gray-500">Rates · Inflation · Risk</span>
+                <h3 className="text-xs font-semibold text-gray-400 ">Economic indicators</h3>
+                <span className="text-xs text-gray-500">Rates, inflation and risk</span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                 <MacroStat label="Fed Funds" value={macroVal('fed_funds_rate')} unit="%" />
@@ -479,10 +479,10 @@ export default function LearnPage() {
       <Reveal className="card">
         <h2 className="text-sm font-semibold text-white mb-1 flex items-center gap-2">
           <LineIcon className="w-4 h-4 text-accent-blue" />
-          How To Read A Market Fast
+          How to read a market
         </h2>
         <p className="text-xs text-gray-400 mb-4">
-          A simple sequence that prevents over-analysis.
+          Four checks, in order, that keep the analysis simple.
         </p>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {MARKET_CHECKLIST.map((item) => (
@@ -497,10 +497,10 @@ export default function LearnPage() {
       <Reveal className="card">
         <h2 className="text-sm font-semibold text-white mb-1 flex items-center gap-2">
           <Globe className="w-4 h-4 text-accent-blue" />
-          What The Backdrop Usually Means
+          What the backdrop usually means
         </h2>
         <p className="text-xs text-gray-400 mb-4">
-          A quick interpretation layer for the live market and macro cards above.
+          How to interpret the prices and indicators above.
         </p>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           {MARKET_INTERPRETATION.map((item) => (
@@ -515,7 +515,7 @@ export default function LearnPage() {
       <section>
         <h2 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
           <BookOpen className="w-4 h-4 text-accent-blue" />
-          Core Learning Modules
+          Core lessons
           <span className="font-mono text-[10px] text-gray-500 ml-1">· {TRADING_CONCEPTS.length} essentials</span>
         </h2>
         <div className="space-y-3">
@@ -533,7 +533,7 @@ export default function LearnPage() {
       <Reveal className="card">
         <h2 className="text-sm font-semibold text-white mb-1 flex items-center gap-2">
           <Activity className="w-4 h-4 text-accent-blue" />
-          Core Indicator Cheat Sheet
+          Indicator guide
         </h2>
         <p className="text-xs text-gray-400 mb-4">
           These six do most of the work. Learn them before adding more.
@@ -570,7 +570,7 @@ export default function LearnPage() {
       <Reveal className="card">
         <h2 className="text-sm font-semibold text-white mb-1 flex items-center gap-2">
           <BarChart2 className="w-4 h-4 text-accent-blue" />
-          Pattern Cheat Sheet
+          Candlestick pattern guide
         </h2>
         <p className="text-xs text-gray-400 mb-4">
           Price patterns are strongest when they appear at meaningful levels and with confirmation.
@@ -600,10 +600,10 @@ export default function LearnPage() {
         </div>
       </Reveal>
 
-      <Reveal className="card corners">
+      <Reveal className="card">
         <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold text-white">
           <GraduationCap className="h-4 w-4 text-accent-blue" />
-          Check yourself
+          Test your knowledge
         </h2>
         <p className="mb-5 text-xs text-gray-400">{QUIZ.length} short questions on the ideas above.</p>
         <Quiz questions={QUIZ} />

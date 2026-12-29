@@ -101,7 +101,7 @@ export default function CommandPalette({ open, onClose }) {
         >
           <motion.div
             ref={box} role="dialog" aria-modal="true" aria-label="Quick search"
-            className="corners w-full max-w-xl border border-surface-ring bg-surface-card shadow-2xl"
+            className="w-full max-w-xl overflow-hidden rounded-2xl border border-surface-ring bg-surface-card shadow-2xl"
             initial={{ opacity: 0, y: -14, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1, transition: SPRING }}
             exit={{ opacity: 0, y: -8, transition: { duration: 0.12 } }}

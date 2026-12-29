@@ -7,9 +7,9 @@ export default function Meter({ value, color, className = '', barClassName = '',
   const share = Math.max(0, Math.min(100, Number(value) || 0)) / 100
   const [track, seen] = useSeen()
   return (
-    <div ref={track} className={`overflow-hidden ${className}`} aria-hidden="true">
+    <div ref={track} className={`overflow-hidden rounded-full ${className}`} aria-hidden="true">
       <motion.div
-        className={`h-full w-full origin-left ${barClassName}`}
+        className={`h-full w-full origin-left rounded-full ${barClassName}`}
         style={{ background: color, ...style }}
         initial={{ scaleX: 0 }}
         animate={{ scaleX: seen ? share : 0 }}

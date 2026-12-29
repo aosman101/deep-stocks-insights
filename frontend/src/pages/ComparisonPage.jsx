@@ -100,7 +100,7 @@ function EquityTooltip({ active, payload }) {
 }
 
 const LOG_COLUMNS = [
-  ['date', 'Date', 'text-left'], ['current_close', 'Prior Close', 'text-right'], ['predicted_close', 'Predicted', 'text-right'],
+  ['date', 'Date', 'text-left'], ['current_close', 'Previous close', 'text-right'], ['predicted_close', 'Predicted', 'text-right'],
   ['actual_close', 'Actual', 'text-right'], ['error', 'Error', 'text-right'], ['was_correct_direction', 'Direction', 'text-center'],
 ]
 const LOG_FILTERS = [{ value: 'all', label: 'All' }, { value: 'right', label: 'Right' }, { value: 'wrong', label: 'Wrong' }]
@@ -119,7 +119,7 @@ function ForecastLog({ rows }) {
   return (
     <Reveal className="card overflow-hidden p-0">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-surface-border px-4 py-3">
-        <h2 className="text-sm font-semibold text-white">Recent Forecast Log</h2>
+        <h2 className="text-sm font-semibold text-white">Recent forecasts</h2>
         <SegmentedControl size="sm" label="Show" options={LOG_FILTERS} value={filter} onChange={setFilter} />
       </div>
       <div className="overflow-x-auto">
@@ -171,7 +171,7 @@ function MetricBox({ label, value, format, sub, tone = 'neutral' }) {
 
   return (
     <StaggerItem className="panel-hover p-4 text-center">
-      <p className="mb-1 text-xs uppercase tracking-wider text-gray-400">{label}</p>
+      <p className="mb-1 text-xs text-gray-400">{label}</p>
       <p className={`text-2xl font-bold ${toneClass}`}><AnimatedNumber value={value} from={0} format={format} /></p>
       {sub ? <p className="mt-0.5 text-xs text-gray-500">{sub}</p> : null}
     </StaggerItem>
@@ -198,7 +198,7 @@ function MethodCard({ methodKey, method, active, onSelect, highlight }) {
           <div className="flex items-center gap-2">
             <p className="text-sm font-semibold text-white">{meta.label}</p>
             {highlight ? (
-              <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-white">
+              <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs font-medium text-white">
                 Best now
               </span>
             ) : null}
@@ -217,15 +217,15 @@ function MethodCard({ methodKey, method, active, onSelect, highlight }) {
       {isReady ? (
         <div className="mt-4 grid grid-cols-3 gap-3 text-center">
           <div>
-            <p className="text-[10px] uppercase tracking-wider text-gray-500">Dir Acc</p>
+            <p className="text-xs text-gray-500">Accuracy</p>
             <p className="mt-1 text-sm font-bold text-white">{method.directional_accuracy}%</p>
           </div>
           <div>
-            <p className="text-[10px] uppercase tracking-wider text-gray-500">MAE</p>
+            <p className="text-xs text-gray-500">MAE</p>
             <p className="mt-1 text-sm font-bold text-white">${method.mae?.toFixed(2)}</p>
           </div>
           <div>
-            <p className="text-[10px] uppercase tracking-wider text-gray-500">MAPE</p>
+            <p className="text-xs text-gray-500">MAPE</p>
             <p className="mt-1 text-sm font-bold text-white">{method.mape?.toFixed(2)}%</p>
           </div>
         </div>
@@ -301,8 +301,8 @@ export default function ComparisonPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <PageHeader
-        eyebrow="Model scores" icon={GitCompare} title="Put to" accent="the test"
-        description="How well each model has guessed the direction, against using no model."
+        title="Model performance"
+        description="How often each model called the direction correctly, compared with using no model at all."
       >
           <AssetSelector value={asset} onChange={setAsset} />
           <SegmentedControl label="Period" options={PERIOD_OPTIONS} value={period} onChange={setPeriod} />
@@ -322,8 +322,8 @@ export default function ComparisonPage() {
       {!loading && accuracy ? (
         <>
           <div className="grid gap-4 lg:grid-cols-[1.3fr_0.7fr]">
-            <div className="card corners">
-              <p className="text-xs font-medium uppercase tracking-wider text-gray-500">Leaderboard</p>
+            <div className="card">
+              <p className="text-xs font-medium text-gray-500">Result</p>
               <h2 className="mt-3 text-2xl font-bold text-white">
                 {accuracy.best_method_label ? `${accuracy.best_method_label} on ${asset}: ${beatsGuessing ? 'better' : 'no better'} than always guessing ${bestGuessName}` : 'No model benchmark available'}
               </h2>
@@ -347,7 +347,7 @@ export default function ComparisonPage() {
             </div>
 
             <div className="card">
-              <p className="text-xs font-medium uppercase tracking-wider text-gray-500">Active View</p>
+              <p className="text-xs font-medium text-gray-500">Test method</p>
               <div className="mt-3 flex items-start justify-between gap-4">
                 <div>
                   <h2 className="text-lg font-semibold text-white">{activeMethod?.label ?? 'Select a model'}</h2>
@@ -381,7 +381,7 @@ export default function ComparisonPage() {
             <>
               <Stagger key={selectedMethod} className="grid grid-cols-2 gap-4 sm:grid-cols-4">
                 <MetricBox
-                  label="Directional Accuracy"
+                  label="Direction accuracy"
                   value={activeMethod.directional_accuracy} format={(value) => `${value.toFixed(1)}%`}
                   sub={`${activeMethod.correct_directions}/${activeMethod.verified} correct`}
                   tone={activeMethod.directional_accuracy > (bestGuess ?? 50) ? 'good' : 'bad'}
@@ -389,7 +389,7 @@ export default function ComparisonPage() {
                 <MetricBox
                   label="RMSE"
                   value={activeMethod.rmse} format={(value) => `$${value.toFixed(2)}`}
-                  sub="Root Mean Squared Error"
+                  sub="Penalises large misses"
                   tone="neutral"
                 />
                 <MetricBox
@@ -459,7 +459,7 @@ export default function ComparisonPage() {
             <Reveal className="card">
               <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-white">
                 <Sparkles className="h-4 w-4 text-accent-blue" />
-                Baseline Technical Backtest
+                Backtest of a simple indicator strategy
               </h2>
               <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {[
@@ -489,7 +489,7 @@ export default function ComparisonPage() {
                     <YAxis {...axisProps} width={40} domain={['auto', 'auto']} />
                     <Tooltip content={<EquityTooltip />} cursor={crosshair} isAnimationActive={false} />
                     <ReferenceLine y={100} stroke={CHART.quiet} strokeDasharray="3 3" />
-                    <Line type="monotone" dataKey="equity" name="Equity" stroke={CHART.up} strokeWidth={2} dot={false} {...chartMotion} />
+                    <Line type="monotone" dataKey="equity" name="Equity" stroke={CHART.brand} strokeWidth={2} dot={false} {...chartMotion} />
                   </ComposedChart>
                 </ResponsiveContainer>
               ) : null}

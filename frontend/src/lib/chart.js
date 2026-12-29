@@ -1,15 +1,16 @@
 /** Colours and helpers shared by every chart. The line colours were checked for colour-blind readers. */
 export const CHART = {
-  grid: '#27272a',
-  axis: '#a1a1aa',
-  ink: '#e4e4e7',
-  quiet: '#83838d',
-  up: '#10b981',
-  down: '#ef4444',
+  grid: '#26304f',
+  axis: '#a0a9c8',
+  ink: '#e8ebf7',
+  quiet: '#7f89ab',
+  up: '#34d399',
+  down: '#f87171',
+  brand: '#6ea0ff',
   blue: '#3987e5',
   amber: '#c98500',
   pink: '#d55181',
-  surface: '#18181b',
+  surface: '#141a2e',
 }
 
 export const axisProps = { tick: { fill: CHART.axis, fontSize: 10 }, tickLine: false, axisLine: false }

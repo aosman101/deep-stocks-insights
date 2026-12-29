@@ -5,7 +5,7 @@ import { SkeletonCard } from '../ui/Skeleton'
 import Meter from '../motion/Meter'
 
 const STATUS = {
-  passed: { icon: CheckCircle2, text: 'Passed its test', tone: 'text-emerald-300' },
+  passed: { icon: CheckCircle2, text: 'Passed its test', tone: 'text-green-300' },
   no_edge: { icon: EyeOff, text: 'No proven edge', tone: 'text-yellow-300' },
   not_enough_data: { icon: HelpCircle, text: 'Not enough history to test', tone: 'text-gray-300' },
   not_tested: { icon: HelpCircle, text: 'Not tested yet', tone: 'text-gray-300' },

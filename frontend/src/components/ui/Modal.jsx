@@ -46,14 +46,14 @@ export default function Modal({ open, onClose, title, description, children, wid
           <motion.div
             ref={box}
             role="dialog" aria-modal="true" aria-labelledby={`${id}-title`}
-            className={`corners my-auto w-full ${width} border border-surface-border bg-surface-card p-6 shadow-2xl`}
+            className={`my-auto w-full ${width} rounded-2xl border border-surface-border bg-surface-card p-6 shadow-2xl`}
             initial={{ opacity: 0, y: 24, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1, transition: SPRING }}
             exit={{ opacity: 0, y: 12, scale: 0.98, transition: { duration: 0.15 } }}
           >
             <div className="mb-6 flex items-start justify-between gap-4">
               <div>
-                <h2 id={`${id}-title`} className="font-display text-2xl font-light text-parchment">{title}</h2>
+                <h2 id={`${id}-title`} className="font-display text-2xl font-semibold text-parchment">{title}</h2>
                 {description && <p className="mt-1 text-sm text-parchment-muted">{description}</p>}
               </div>
               <button type="button" onClick={onClose} aria-label="Close" className="icon-btn"><X className="h-4 w-4" /></button>

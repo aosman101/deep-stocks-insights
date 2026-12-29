@@ -84,10 +84,10 @@ function MetricCard({ label, value, format, subtext, icon: Icon, tone = 'text-pa
   return (
     <StaggerItem className="panel-hover p-4">
       <div className="mb-3 flex items-center justify-between">
-        <span className="text-xs font-medium uppercase tracking-wider text-gray-500">{label}</span>
+        <span className="text-xs font-medium text-gray-500">{label}</span>
         {Icon ? <Icon className={`h-4 w-4 ${tone}`} /> : null}
       </div>
-      <div className={`font-display text-3xl font-light ${tone}`}><AnimatedNumber value={value} from={0} format={format} /></div>
+      <div className={`font-display text-3xl font-semibold ${tone}`}><AnimatedNumber value={value} from={0} format={format} /></div>
       <div className="mt-1 text-xs text-gray-500">{subtext}</div>
     </StaggerItem>
   )
@@ -139,12 +139,12 @@ function CreateSessionModal({ open, onClose, onCreate }) {
 
   return (
     <Modal
-      open={open} onClose={onClose} title="Create Agent Session"
+      open={open} onClose={onClose} title="Create a session"
       description="Set up a paper-trading session with a fixed risk budget. No real money is used."
     >
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="label" htmlFor="session-name">Session Name</label>
+            <label className="label" htmlFor="session-name">Session name</label>
             <input
               id="session-name"
               data-autofocus
@@ -200,7 +200,7 @@ function CreateSessionModal({ open, onClose, onCreate }) {
             </button>
             <button type="submit" disabled={submitting} className="btn-primary">
               {submitting ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-              Create Session
+              Create session
             </button>
           </div>
         </form>
@@ -217,7 +217,7 @@ function TradesTable({ trades, closingTradeId, onCloseTrade }) {
     <div className="overflow-x-auto">
       <table className="w-full min-w-[880px] text-sm">
         <thead>
-          <tr className="border-b border-surface-border text-left text-xs uppercase tracking-wider text-gray-500">
+          <tr className="border-b border-surface-border text-left text-xs text-gray-500">
             <th className="px-2 py-3">Asset</th>
             <th className="px-2 py-3">Side</th>
             <th className="px-2 py-3 text-right">Entry</th>
@@ -507,13 +507,13 @@ function SessionDetail({ sessionId, onBack, onSessionsChanged }) {
             {runningCycle && <span className="scan-line" aria-hidden="true" />}
             <div className="mb-4 flex items-center justify-between">
               <div>
-                <p className="text-xs font-medium uppercase tracking-wider text-gray-500">Cycle Controls</p>
+                <p className="text-xs font-medium text-gray-500">Manual run</p>
                 <h2 className="mt-1 text-lg font-semibold text-white">Run Agent</h2>
               </div>
               <Bot className="h-5 w-5 text-accent-blue" />
             </div>
             <p className="text-sm text-gray-400">
-              Manual runs trigger one decision cycle across all configured assets using the latest prediction and market data.
+              One cycle checks every asset in this session against the latest forecast and price.
             </p>
             <button
               onClick={handleRunCycle}
@@ -521,15 +521,15 @@ function SessionDetail({ sessionId, onBack, onSessionsChanged }) {
               className="btn-primary mt-4 w-full"
             >
               {runningCycle ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-              {runningCycle ? 'Reading the markets…' : session.status === 'running' ? 'Run Cycle Now' : 'Resume Session to Run'}
+              {runningCycle ? 'Reading the markets…' : session.status === 'running' ? 'Run a cycle now' : 'Resume to run a cycle'}
             </button>
             <div className="mt-4 grid grid-cols-2 gap-3 text-xs text-gray-500">
               <div className="rounded-xl bg-surface-hover px-3 py-2">
-                <div className="uppercase tracking-wider">Created</div>
+                <div className="">Created</div>
                 <div className="mt-1 text-sm text-white">{formatDate(session.created_at)}</div>
               </div>
               <div className="rounded-xl bg-surface-hover px-3 py-2">
-                <div className="uppercase tracking-wider">Return</div>
+                <div className="">Return</div>
                 <div className={`mt-1 text-sm ${stats?.return_pct >= 0 ? 'text-green-400' : 'text-red-400'}`}>
                   {formatPercent(stats?.return_pct, 2)}
                 </div>
@@ -543,8 +543,8 @@ function SessionDetail({ sessionId, onBack, onSessionsChanged }) {
         <div className="card">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <h2 className="text-lg font-semibold text-white">Equity Curve</h2>
-              <p className="text-sm text-gray-500">Portfolio snapshots captured after each cycle.</p>
+              <h2 className="text-lg font-semibold text-white">Account value</h2>
+              <p className="text-sm text-gray-500">Value recorded after each cycle.</p>
             </div>
           </div>
 
@@ -558,14 +558,14 @@ function SessionDetail({ sessionId, onBack, onSessionsChanged }) {
         </div>
 
         <div className="card">
-          <h2 className="text-lg font-semibold text-white">Session Configuration</h2>
+          <h2 className="text-lg font-semibold text-white">Session settings</h2>
           <div className="mt-4 space-y-3 text-sm">
             <div className="flex items-center justify-between rounded-xl bg-surface-hover px-4 py-3">
               <span className="text-gray-500">Strategy</span>
               <span className="font-medium text-white">{session.strategy}</span>
             </div>
             <div className="flex items-center justify-between rounded-xl bg-surface-hover px-4 py-3">
-              <span className="text-gray-500">Tracked Assets</span>
+              <span className="text-gray-500">Tracked assets</span>
               <span className="font-medium text-white">{session.assets}</span>
             </div>
             <div className="flex items-center justify-between rounded-xl bg-surface-hover px-4 py-3">
@@ -589,9 +589,9 @@ function SessionDetail({ sessionId, onBack, onSessionsChanged }) {
           <div>
             <div className="flex items-center gap-2">
               <Brain className="h-5 w-5 text-accent-blue" />
-              <h2 className="text-lg font-semibold text-white">Decision Journal</h2>
+              <h2 className="text-lg font-semibold text-white">Decision journal</h2>
             </div>
-            <p className="mt-1 text-sm text-gray-500">Open, hold, and skip calls with memory adjustments and resolved outcomes.</p>
+            <p className="mt-1 text-sm text-gray-500">Every trade opened, held or skipped, with the reasoning behind it.</p>
           </div>
           <div className="rounded-full border border-surface-border px-3 py-1 text-xs font-medium text-gray-400">
             {decisions.length} recent decisions
@@ -603,7 +603,7 @@ function SessionDetail({ sessionId, onBack, onSessionsChanged }) {
       <div className="card">
         <div className="mb-4 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
-            <h2 className="text-lg font-semibold text-white">Trade History</h2>
+            <h2 className="text-lg font-semibold text-white">Trade history</h2>
             <p className="text-sm text-gray-500">Review open positions and closed outcomes for this agent.</p>
           </div>
           <SegmentedControl
@@ -635,15 +635,15 @@ function SessionCard({ session, onOpen, onDelete, onChangeStatus, actionId }) {
           </p>
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
             <div className="rounded-xl bg-surface-hover px-3 py-3">
-              <div className="text-xs uppercase tracking-wider text-gray-500">Capital</div>
+              <div className="text-xs text-gray-500">Capital</div>
               <div className="mt-1 text-sm font-medium text-white">{formatMoney(session.current_capital)}</div>
             </div>
             <div className="rounded-xl bg-surface-hover px-3 py-3">
-              <div className="text-xs uppercase tracking-wider text-gray-500">Created</div>
+              <div className="text-xs text-gray-500">Created</div>
               <div className="mt-1 text-sm font-medium text-white">{formatDate(session.created_at)}</div>
             </div>
             <div className="rounded-xl bg-surface-hover px-3 py-3">
-              <div className="text-xs uppercase tracking-wider text-gray-500">Strategy</div>
+              <div className="text-xs text-gray-500">Strategy</div>
               <div className="mt-1 text-sm font-medium text-white">{session.strategy}</div>
             </div>
           </div>
@@ -807,36 +807,36 @@ export default function AgentPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Agent desk" icon={Bot} title="One control room," accent="many agents"
-        description="Create paper-trading sessions, run them by hand, and follow every decision they make. No real money is used."
+        title="Paper-trading agents"
+        description="Create sessions with a set risk budget, run them, and review the reasoning behind every decision. No real money is used."
       >
         <button type="button" onClick={loadSessions} className="btn-ghost"><RefreshCw className="h-4 w-4" /> Refresh</button>
-        <button type="button" onClick={() => setShowCreateModal(true)} className="btn-primary"><Plus className="h-4 w-4" /> New Session</button>
+        <button type="button" onClick={() => setShowCreateModal(true)} className="btn-primary"><Plus className="h-4 w-4" /> New session</button>
       </PageHeader>
 
         <Stagger className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <MetricCard
-            label="Running Sessions"
+            label="Running sessions"
             value={overview.running}
             subtext={`${overview.paused} paused or stopped sessions`}
             icon={Bot}
           />
           <MetricCard
-            label="Paper Capital"
+            label="Paper capital"
             value={overview.totalCapital} format={formatMoney}
-            subtext="Combined current capital across all sessions"
+            subtext="Current value of all sessions"
             icon={DollarSign}
           />
           <MetricCard
-            label="Tracked Assets"
+            label="Tracked assets"
             value={overview.trackedAssets}
-            subtext="Unique symbols covered by active configurations"
+            subtext="Different assets across all sessions"
             icon={BarChart3}
           />
           <MetricCard
-            label="Session Count"
+            label="Total sessions"
             value={sessions.length}
-            subtext="Create multiple strategies and compare them side by side"
+            subtext="Run several strategies side by side"
             icon={TrendingUp}
           />
         </Stagger>
@@ -845,7 +845,7 @@ export default function AgentPage() {
         <EmptyState
           title="No agent sessions yet"
           body="Create a session, choose its assets and how much it may risk, then run a cycle to see what it decides and why."
-          actionLabel="Create Session"
+          actionLabel="Create session"
           onAction={() => setShowCreateModal(true)}
         />
       ) : (

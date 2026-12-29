@@ -47,8 +47,8 @@ const MODEL_META = {
     label: 'TFT',
     title: 'Attention Forecaster',
     icon: BrainCircuit,
-    accent: 'text-emerald-400',
-    border: 'border-emerald-500/30',
+    accent: 'text-ember-400',
+    border: 'border-ember-500/30',
     button: 'btn-ghost',
     summary: 'Transformer-style temporal forecasting with gated variable selection and self-attention.',
   },
@@ -112,7 +112,7 @@ function RiskPanel({ risk }) {
         const tier = risk[key] ?? {}
         return (
           <div key={key} className={`rounded-xl border px-4 py-3 ${bg}`}>
-            <p className={`mb-2 text-xs font-semibold uppercase tracking-wider ${color}`}>{label}</p>
+            <p className={`mb-2 text-xs font-semibold ${color}`}>{label}</p>
             <div className="space-y-1 text-xs">
               <div className="flex justify-between gap-3">
                 <span className="text-gray-400">Stop-loss</span>
@@ -220,7 +220,7 @@ function ModelModeCard({ active, modelKey, payload, onSelect }) {
     >
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-xs uppercase tracking-wider text-gray-500">{meta.label}</p>
+          <p className="text-xs text-gray-500">{meta.label}</p>
           <h2 className="mt-1 text-lg font-semibold text-white">{meta.title}</h2>
           <p className="mt-1 text-sm text-gray-400">{meta.summary}</p>
         </div>
@@ -392,8 +392,8 @@ export default function PredictPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <PageHeader
-        eyebrow="Forecast desk" icon={Target} title="How far could" accent="it move?"
-        description="How far a price could move, with a separate guess at the direction."
+        title="Price range forecasts"
+        description="How far a price is likely to move over the next 1, 3 and 7 days, and how to size your risk around it."
       >
           <AssetSelector value={asset} onChange={setAsset} />
           <button onClick={() => { setNotice(''); fetchPredictions(asset, { force: true }) }} className="btn-ghost" disabled={loading}>
@@ -515,7 +515,7 @@ export default function PredictPage() {
               <div>
                 <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
                   <Cpu className="h-4 w-4 text-accent-blue" />
-                  Multi-Horizon Forecasts
+                  Forecasts by time frame
                 </h2>
                 <p className="mt-1 text-xs text-gray-500">
                   Shared forecast rows across the supported horizons for this model.
@@ -532,7 +532,7 @@ export default function PredictPage() {
                   <div>
                     <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
                       <Shield className="h-4 w-4 text-yellow-400" />
-                      Risk Management
+                      Risk management
                     </h2>
                     <p className="mt-1 text-xs text-gray-500">
                       Stop-loss and take-profit levels derived from ATR volatility bands.
@@ -552,7 +552,7 @@ export default function PredictPage() {
                 <div className="card">
                   <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
                     <Sparkles className="h-4 w-4 text-accent-blue" />
-                    Likely Range
+                    Likely range
                   </h2>
                   <p className="mt-1 text-xs text-gray-500">
                     About 9 in 10 closes should land inside it, based on recent volatility and model uncertainty.
@@ -564,7 +564,7 @@ export default function PredictPage() {
                       { label: 'Upper bound', value: activePayload.uncertainty.upper },
                     ].map((row) => (
                       <div key={row.label} className="rounded-xl bg-surface-hover px-4 py-3">
-                        <p className="text-xs uppercase tracking-wider text-gray-500">{row.label}</p>
+                        <p className="text-xs text-gray-500">{row.label}</p>
                         <p className="mt-1 text-xl font-bold text-white">{formatPrice(row.value)}</p>
                       </div>
                     ))}
@@ -580,7 +580,7 @@ export default function PredictPage() {
                 <div className="card">
                   <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
                     <Gauge className="h-4 w-4 text-accent-blue" />
-                    Signal Probabilities
+                    Signal probabilities
                   </h2>
                   <p className="mt-1 text-xs text-gray-500">
                     Classifier confidence across BUY, HOLD, and SELL outcomes.
@@ -593,7 +593,7 @@ export default function PredictPage() {
                 <div className="card">
                   <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
                     <BarChart2 className="h-4 w-4 text-accent-blue" />
-                    Top Feature Importances
+                    What influenced the model most
                   </h2>
                   <p className="mt-1 text-xs text-gray-500">
                     Most influential engineered signals behind the current booster prediction.
@@ -614,7 +614,7 @@ export default function PredictPage() {
           <div>
             <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
               <TrendingUp className="h-4 w-4 text-accent-blue" />
-              Monte Carlo Simulation
+              Simulated price paths
             </h2>
             <p className="mt-1 text-xs text-gray-500">
               {mcData.n_simulations} simulated price paths over the next {mcData.horizon_days} days, based on this asset’s past returns. No model is involved.

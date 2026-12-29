@@ -4,15 +4,16 @@ import { AnimatePresence, motion } from 'motion/react'
 import { LogOut, User, X } from 'lucide-react'
 import { ADMIN_ITEM, NAV_ITEMS } from '../../lib/siteMap'
 import { SPRING } from '../../lib/motion'
+import Logo from '../ui/Logo'
 
-function NavItem({ to, label, icon: Icon, onClick }) {
+function NavItem({ to, label, icon: Icon, tint, onClick }) {
   return (
     <NavLink
       to={to}
       end={to === '/'}
       onClick={onClick}
       className={({ isActive }) =>
-        `group relative flex items-center gap-3 px-3 py-2.5 text-[13px] transition-colors duration-200 ${
+        `group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors duration-200 ${
           isActive ? 'text-parchment' : 'text-parchment-dim hover:text-parchment'
         }`
       }
@@ -20,12 +21,10 @@ function NavItem({ to, label, icon: Icon, onClick }) {
       {({ isActive }) => (
         <>
           {isActive
-            ? <motion.span layoutId="nav-active" transition={SPRING} className="absolute inset-0 border-l-2 border-ember-500 bg-ember-500/10" />
-            : <span className="absolute inset-0 origin-left scale-x-0 bg-surface-hover/60 transition-transform duration-300 ease-out group-hover:scale-x-100" />}
-          <Icon className={`relative h-4 w-4 flex-shrink-0 transition-all duration-200 group-hover:scale-110 ${
-            isActive ? 'text-ember-500' : 'text-parchment-muted group-hover:text-ember-400'
-          }`} />
-          <span className="relative flex-1 font-medium tracking-tight transition-transform duration-200 group-hover:translate-x-0.5">{label}</span>
+            ? <motion.span layoutId="nav-active" transition={SPRING} className="absolute inset-0 rounded-lg" style={{ background: `color-mix(in srgb, ${tint} 16%, transparent)`, boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${tint} 35%, transparent)` }} />
+            : <span className="absolute inset-0 rounded-lg bg-surface-hover/70 opacity-0 transition-opacity duration-200 group-hover:opacity-100" />}
+          <Icon className="relative h-4 w-4 flex-shrink-0 transition-transform duration-200 group-hover:scale-110" style={{ color: tint }} />
+          <span className="relative flex-1 font-medium transition-transform duration-200 group-hover:translate-x-0.5">{label}</span>
         </>
       )}
     </NavLink>
@@ -77,41 +76,16 @@ export default function Sidebar({ open, onClose }) {
             <X className="w-4 h-4" />
           </button>
 
-          <div className="flex items-center gap-2.5 mb-1">
-            <div className="relative flex h-7 w-7 items-center justify-center border border-ember-500/60">
-              <div className="h-1.5 w-1.5 bg-ember-500 animate-pulse" />
-            </div>
-            <div className="font-mono text-[9px] uppercase tracking-[0.22em] text-parchment-muted">
-              Research Terminal
-            </div>
-          </div>
-
-          <div
-            className="font-display font-light text-[22px] leading-[0.95] text-parchment tracking-tight mt-3"
-            style={{ fontVariationSettings: '"opsz" 144, "SOFT" 40' }}
-          >
-            Deep Stock
-            <br />
-            <span className="italic text-ember-500" style={{ fontVariationSettings: '"opsz" 144, "SOFT" 100' }}>
-              Insights
-            </span>
-          </div>
-          <div className="mt-3 flex items-center gap-2">
-            <div className="h-1 w-1 rounded-full bg-bull animate-pulse" />
-            <div className="font-mono text-[9px] uppercase tracking-[0.2em] text-parchment-muted">
-              Markets Online
-            </div>
-          </div>
+          <Logo />
         </div>
 
         {/* Nav */}
         <nav aria-label="Main" className="flex-1 px-3 py-5 space-y-0.5 overflow-y-auto">
-          <div className="eyebrow px-3 pb-3">Navigation</div>
           {NAV_ITEMS.map((item) => <NavItem key={item.to} {...item} onClick={handleNav} />)}
 
           {user?.role === 'admin' && (
             <>
-              <div className="eyebrow px-3 pb-3 pt-6">Restricted</div>
+              <div className="eyebrow px-3 pb-3 pt-6">Administration</div>
               <NavItem {...ADMIN_ITEM} onClick={handleNav} />
             </>
           )}
@@ -129,12 +103,11 @@ export default function Sidebar({ open, onClose }) {
               <div className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-bull ring-2 ring-surface-card" />
             </div>
             <div className="flex-1 min-w-0">
-              <div className="eyebrow">Signed in as</div>
               <div className="text-[13px] font-medium text-parchment truncate group-hover:text-ember-500 transition-colors">
                 {user?.username}
               </div>
               {user?.role === 'admin' && (
-                <div className="font-mono text-[9px] uppercase tracking-[0.18em] text-ember-500 mt-0.5">
+                <div className="text-xs text-ember-500 mt-0.5">
                   Administrator
                 </div>
               )}
@@ -143,10 +116,10 @@ export default function Sidebar({ open, onClose }) {
 
           <button
             onClick={handleLogout}
-            className="w-full flex items-center gap-2 px-3 py-2 border border-surface-border text-[11px] font-mono uppercase tracking-[0.15em] text-parchment-muted hover:text-bear hover:border-bear/50 hover:bg-bear/5 transition-all"
+            className="w-full flex items-center gap-2 px-3 py-2 border border-surface-border text-xs text-parchment-muted hover:text-bear hover:border-bear/50 hover:bg-bear/5 transition-all"
           >
             <LogOut className="w-3 h-3" />
-            Sign Out
+            Sign out
           </button>
         </div>
       </aside>

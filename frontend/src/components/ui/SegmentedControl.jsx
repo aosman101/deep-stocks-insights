@@ -14,7 +14,7 @@ export default function SegmentedControl({ options, value, onChange, label, clas
     <div
       role="group"
       aria-label={label}
-      className={`${underline ? 'flex' : 'inline-flex flex-wrap items-center gap-0.5 border border-surface-border bg-surface-deep/60 p-1'} ${className}`}
+      className={`${underline ? 'flex' : 'inline-flex flex-wrap items-center gap-0.5 rounded-lg border border-surface-border bg-surface-deep/60 p-1'} ${className}`}
     >
       {options.map((option) => {
         const item = typeof option === 'object' ? option : { value: option, label: option }
@@ -26,7 +26,7 @@ export default function SegmentedControl({ options, value, onChange, label, clas
             type="button"
             aria-pressed={active}
             onClick={() => onChange(item.value)}
-            className={`relative text-xs font-medium transition-colors duration-200 ${underline ? 'px-4 py-3 text-sm' : padding} ${
+            className={`relative rounded-md text-xs font-medium transition-colors duration-200 ${underline ? 'px-4 py-3 text-sm' : padding} ${
               active ? activeText : 'text-parchment-muted hover:text-parchment'
             }`}
           >
@@ -34,7 +34,7 @@ export default function SegmentedControl({ options, value, onChange, label, clas
               <motion.span
                 layoutId={`segment-${id}`}
                 transition={SPRING}
-                className={underline ? 'absolute inset-x-0 -bottom-px h-0.5 bg-ember-500' : 'absolute inset-0 border border-ember-500/40 bg-ember-500/15'}
+                className={underline ? 'absolute inset-x-0 -bottom-px h-0.5 bg-ember-500' : 'absolute inset-0 rounded-md border border-ember-500/40 bg-ember-500/20'}
               />
             )}
             <span className="relative whitespace-nowrap">{item.label}</span>

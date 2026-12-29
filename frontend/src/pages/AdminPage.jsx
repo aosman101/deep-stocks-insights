@@ -92,7 +92,7 @@ function TrainingPanel({ deepAssets = [] }) {
     <div className="card space-y-4">
       <h2 className="text-sm font-semibold text-white flex items-center gap-2">
         <Cpu className="w-4 h-4 text-accent-blue" />
-        Model Training
+        Model training
       </h2>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
@@ -261,14 +261,14 @@ export default function AdminPage() {
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
-      <PageHeader eyebrow="Restricted" icon={ShieldCheck} title="Control" accent="panel" description="Site health, model training and user accounts." />
+      <PageHeader title="Administration" description="Monitor the site, train models and manage user accounts." />
 
       {/* Health check */}
       {health && (
         <Reveal className="card">
           <h2 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
             <Cpu className="w-4 h-4 text-green-400" />
-            System Health
+            System health
           </h2>
           <div className="flex items-center gap-2 mb-3">
             <span className={`h-2 w-2 rounded-full ${health.status === 'healthy' ? 'animate-pulse bg-green-400' : 'bg-red-400'}`} />
@@ -304,7 +304,7 @@ export default function AdminPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-surface-border">
           <h2 className="text-sm font-semibold text-white flex items-center gap-2">
             <Users className="w-4 h-4 text-accent-blue" />
-            User Management
+            User accounts
           </h2>
           <div className="flex items-center gap-2">
             <label className="relative">

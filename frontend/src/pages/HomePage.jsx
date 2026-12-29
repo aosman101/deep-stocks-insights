@@ -1,9 +1,10 @@
 import { useState, useEffect, useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { macroApi } from '../services/api'
 import { useQuotes } from '../hooks/useQuotes'
 import { SPRING } from '../lib/motion'
+import { NAV_ITEMS } from '../lib/siteMap'
 import { followPointer } from '../lib/spotlight'
 import { formatChartPrice } from '../lib/chart'
 import AnimatedNumber from '../components/motion/AnimatedNumber'
@@ -25,9 +26,36 @@ import {
 
 const TOP_ASSETS = ['BTC', 'ETH', 'GOLD', 'TSLA', 'AAPL', 'MSFT', 'NVDA', 'AMZN']
 
+const FACTS = [
+  ['Forecast range', '7 days', 'with likely price ranges'],
+  ['Assets covered', '50', 'crypto, stocks and commodities'],
+  ['Price updates', 'Every 30s', 'for Bitcoin and gold'],
+  ['Crypto coverage', '24/7', 'including weekends'],
+]
+const MACRO_LABELS = {
+  fed_funds_rate: 'US interest rate', cpi: 'Consumer prices (CPI)', cpi_yoy: 'Inflation, yearly',
+  treasury_10y: '10-year Treasury', usd_index: 'US dollar index', gdp: 'US GDP, $bn',
+}
+
+function greeting(hour = new Date().getHours()) {
+  if (hour < 5) return 'Good evening'
+  return hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+}
+
+const TILE_TEXT = {
+  '/predict': 'See how far a price could move over 1, 3 and 7 days, and size your risk around it.',
+  '/graph-analysis': 'Explore up to 25 years of prices with indicators, overlays and correlations.',
+  '/comparison': 'Check how often each model was right, compared with using no model at all.',
+  '/ai-insights': 'Scan 50 assets for ranked signals, sentiment and sector strength.',
+  '/agent': 'Run paper-trading agents and review the reasoning behind every decision.',
+  '/world': 'Follow global tension, world headlines and the markets to watch.',
+  '/income': 'Compare Shopify, dropshipping, YouTube and more, with working calculators.',
+  '/learn': 'Learn the ideas and indicators that matter, then test yourself.',
+}
+
 const GRID = 'grid grid-cols-[2rem_1fr_auto_auto] items-center gap-3 px-5'
 const SORTS = [
-  { value: 'desk', label: 'My order' },
+  { value: 'desk', label: 'Default' },
   { value: 'up', label: 'Rising' },
   { value: 'down', label: 'Falling' },
 ]
@@ -87,22 +115,21 @@ function QuoteRow({ symbol, quote, loading, index, biggest }) {
 }
 
 /* A department tile: a glow follows the cursor and the icon lifts. */
-function DeskTile({ label, desc, icon: Icon, onClick }) {
+function DeskTile({ label, desc, icon: Icon, to, tint }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
+    <Link
+      to={to}
       onPointerMove={followPointer}
-      className="group spotlight h-full w-full overflow-hidden border border-surface-border bg-surface-card/40 p-6 text-left transition-all duration-300 hover:-translate-y-1 hover:border-ember-500/50 hover:bg-surface-card/80 hover:shadow-card-hover"
+      className="group spotlight block h-full w-full overflow-hidden rounded-xl border border-surface-border bg-surface-card/40 p-6 text-left transition-all duration-300 hover:-translate-y-1 hover:border-ember-500/50 hover:bg-surface-card/80 hover:shadow-card-hover"
     >
-      <span className="absolute left-0 top-0 h-px w-full origin-left scale-x-0 bg-ember-500 transition-transform duration-500 ease-out group-hover:scale-x-100" />
+      <span className="absolute left-0 top-0 h-px w-full origin-left scale-x-0 transition-transform duration-500 ease-out group-hover:scale-x-100" style={{ background: tint }} />
       <span className="mb-8 flex items-start justify-between">
-        <Icon className="h-5 w-5 text-ember-500 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-125" strokeWidth={1.5} />
+        <Icon className="h-5 w-5 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-125" style={{ color: tint }} strokeWidth={1.75} />
         <ArrowUpRight className="h-3.5 w-3.5 text-parchment-faint transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-ember-500" />
       </span>
-      <span className="mb-1.5 block font-display text-xl leading-tight tracking-tight text-parchment">{label}</span>
+      <span className="mb-1.5 block font-display font-semibold text-xl leading-tight text-parchment">{label}</span>
       <span className="block text-xs leading-relaxed text-parchment-muted">{desc}</span>
-    </button>
+    </Link>
   )
 }
 
@@ -162,74 +189,44 @@ export default function HomePage() {
   return (
     <div className="max-w-7xl mx-auto">
 
-      {/* ── Masthead / Editorial Hero ── */}
-      <section className="relative pt-4 pb-8 border-b border-surface-border">
-        <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.22em] text-parchment-faint mb-5">
-          <span className="flex items-center gap-2">
-            <span className="h-1 w-1 rounded-full bg-ember-500 animate-pulse" />
-            Today's Desk
-          </span>
-          <span className="hidden sm:inline">{today}</span>
-        </div>
-
+      {/* ── Opening ── */}
+      <section className="relative pt-4 pb-8">
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto] gap-8 items-end">
           <div>
-            <div className="eyebrow mb-3 animate-fade-in">
-              Welcome back · <span className="text-ember-500">{user?.full_name || user?.username}</span>
-            </div>
-
-            <h1
-              className="font-display font-light text-parchment tracking-tightest animate-rise"
-              style={{
-                fontSize: 'clamp(2.25rem, 5.5vw, 4.75rem)',
-                lineHeight: 0.92,
-                animationDelay: '100ms',
-                fontVariationSettings: '"opsz" 144, "SOFT" 30',
-              }}
-            >
-              The market
-              <br />
-              <span className="italic text-ember-500" style={{ fontVariationSettings: '"opsz" 144, "SOFT" 100' }}>
-                reads you back.
-              </span>
+            <p className="mb-3 animate-fade-in text-sm text-parchment-muted">
+              {greeting()}, <span className="font-medium text-parchment">{user?.username}</span>. It’s {today}.
+            </p>
+            <h1 className="headline animate-rise text-4xl leading-[1.05] tracking-tightest sm:text-5xl lg:text-6xl" style={{ animationDelay: '100ms' }}>
+              Today’s markets at a glance
             </h1>
-
-            <p
-              className="mt-5 max-w-xl text-[14px] text-parchment-dim leading-relaxed animate-rise"
-              style={{ animationDelay: '250ms' }}
-            >
-              Live quotes, macro context, and the fastest routes into forecasts, charts, and scanner signals so you can move from market read to decision quickly.
+            <p className="mt-5 max-w-xl animate-rise text-base leading-relaxed text-parchment-dim" style={{ animationDelay: '250ms' }}>
+              Prices, economic conditions and model forecasts in one place, so you can see what matters before you decide.
             </p>
           </div>
 
           <div className="flex flex-wrap gap-2 animate-rise" style={{ animationDelay: '350ms' }}>
             <button onClick={() => navigate('/agent')} className="btn-ghost">
-              <Bot className="w-3.5 h-3.5" /> Agent Desk
+              <Bot className="w-3.5 h-3.5" /> Agent desk
             </button>
             <button onClick={() => navigate('/graph-analysis')} className="btn-ghost">
               <LineChart className="w-3.5 h-3.5" /> Charts
             </button>
             <button onClick={() => navigate('/ai-insights')} className="btn-primary">
-              <Zap className="w-3.5 h-3.5" /> AI Insights
+              <Zap className="w-3.5 h-3.5" /> AI insights
             </button>
           </div>
         </div>
 
-        {/* Quick-stat strip — visual anchor under hero */}
-        <div className="mt-8 grid grid-cols-2 sm:grid-cols-4 gap-px bg-surface-border border border-surface-border animate-rise" style={{ animationDelay: '450ms' }}>
-          {[
-            { k: 'Forecasts', v: '7d', sub: 'ahead' },
-            { k: 'Assets',   v: '50', sub: 'tracked' },
-            { k: 'Latency',  v: '30s', sub: 'stream push' },
-            { k: 'Coverage', v: '24/7', sub: 'global desks' },
-          ].map(s => (
-            <div key={s.k} className="group bg-surface-card/90 px-5 py-4 transition-colors duration-300 hover:bg-surface-hover">
-              <div className="eyebrow">{s.k}</div>
-              <div className="font-display text-2xl text-parchment mt-1 leading-none tabular-nums">{s.v}</div>
-              <div className="font-mono text-[10px] text-parchment-faint uppercase tracking-wider mt-1.5">{s.sub}</div>
+        <div aria-hidden="true" className="dawn-line mt-8 origin-left rounded-full" />
+        <dl className="mt-6 grid animate-rise grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-4" style={{ animationDelay: '450ms' }}>
+          {FACTS.map(([label, value, note]) => (
+            <div key={label}>
+              <dt className="eyebrow">{label}</dt>
+              <dd className="mt-1 text-2xl font-semibold tracking-headline text-parchment">{value}</dd>
+              <dd className="mt-0.5 text-xs text-parchment-faint">{note}</dd>
             </div>
           ))}
-        </div>
+        </dl>
       </section>
 
       <Ticker quotes={quotes} />
@@ -238,10 +235,9 @@ export default function HomePage() {
       <section className="py-8 border-b border-surface-border">
         <div className="flex items-baseline justify-between mb-5">
           <div>
-            <div className="eyebrow mb-1">Live Desk</div>
-            <h2 className="section-title mb-0">Market pulse</h2>
+            <h2 className="section-title mb-0">Markets today</h2>
           </div>
-          <div className="hidden md:flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.22em] text-parchment-faint">
+          <div className="hidden md:flex items-center gap-2 text-xs text-parchment-faint">
             <span className="h-1 w-1 rounded-full bg-bull animate-pulse" />
             {updatedAt ? `Updated ${updatedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}, then every minute` : 'Loading prices'}
           </div>
@@ -249,12 +245,11 @@ export default function HomePage() {
         <div className="grid grid-cols-1 lg:grid-cols-[1.6fr_1fr] gap-6">
 
           {/* Live movers — editorial leaderboard */}
-          <div className="card p-0 corners">
+          <div className="card overflow-hidden p-0">
             <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-surface-border">
               <div>
-                <div className="eyebrow mb-1">Live Feed</div>
-                <h3 className="font-display text-xl text-parchment tracking-tight" style={{ fontVariationSettings: '"opsz" 144, "SOFT" 50' }}>
-                  Today's movers
+                <h3 className="font-display font-semibold text-xl text-parchment ">
+                  Biggest names, last 24 hours
                 </h3>
               </div>
               <SegmentedControl size="sm" label="Sort the list" options={SORTS} value={sort} onChange={setSort} />
@@ -262,10 +257,10 @@ export default function HomePage() {
 
             {/* Column headers */}
             <div className={`${GRID} py-2 border-b border-surface-border/60 bg-surface/40`}>
-              <div className="eyebrow">№</div>
-              <div className="eyebrow">Symbol</div>
-              <div className="eyebrow text-right">Last</div>
-              <div className="eyebrow w-20 text-right">24h Δ</div>
+              <div className="eyebrow">#</div>
+              <div className="eyebrow">Asset</div>
+              <div className="eyebrow text-right">Price</div>
+              <div className="eyebrow w-20 text-right">Change</div>
             </div>
 
             <div>
@@ -283,7 +278,7 @@ export default function HomePage() {
             {fngLoading ? (
               <SkeletonCard lines={2} className="h-64"><Skeleton className="mx-auto h-24 w-48" /></SkeletonCard>
             ) : (
-              <div className="corners">
+              <div>
                 <FearGreedGauge
                   value={fng?.value}
                   classification={fng?.classification ?? fng?.value_classification}
@@ -296,12 +291,11 @@ export default function HomePage() {
             <div className="card">
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <div className="eyebrow mb-1">Macro</div>
-                  <h4 className="font-display text-base text-parchment tracking-tight">
-                    Global pulse
+                  <h4 className="font-display font-semibold text-base text-parchment ">
+                    Economic snapshot
                   </h4>
                   {!macroLoading && macro && !macroIsLive && (
-                    <p className="mt-1 text-[11px] text-ember-500">Example values, not live data</p>
+                    <p className="mt-1 text-[11px] text-ember-500">Sample figures, not live data</p>
                   )}
                 </div>
                 <Globe className="w-3.5 h-3.5 text-ember-500" />
@@ -312,8 +306,8 @@ export default function HomePage() {
                 <div className="grid grid-cols-2 gap-px bg-surface-border">
                   {Object.entries(macroIndicators).slice(0, 6).map(([key, val]) => (
                     <div key={key} className="bg-surface-card px-3 py-2.5 transition-colors hover:bg-surface-hover">
-                      <p className="font-mono text-[9px] uppercase tracking-[0.15em] text-parchment-faint capitalize">
-                        {key.replace(/_/g, ' ')}
+                      <p className="text-xs text-parchment-faint capitalize">
+                        {MACRO_LABELS[key] ?? key.replace(/_/g, ' ')}
                       </p>
                       <p className="font-mono text-[15px] tabular-nums text-parchment mt-0.5">
                         {typeof val === 'number' ? <AnimatedNumber value={val} from={0} format={(number) => number.toFixed(2)} /> : val ?? '—'}
@@ -331,23 +325,14 @@ export default function HomePage() {
       <section className="py-8 border-b border-surface-border">
         <div className="flex items-baseline justify-between mb-5">
           <div>
-            <div className="eyebrow mb-1">Dispatches</div>
-            <h2 className="section-title mb-0">Choose your desk</h2>
-          </div>
-          <div className="hidden md:block font-mono text-[10px] uppercase tracking-[0.22em] text-parchment-faint">
-            8 departments
+            <h2 className="section-title mb-0">Explore the platform</h2>
           </div>
         </div>
 
         <Stagger className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <StaggerItem><DeskTile label="Predict"     desc="How far a price could move over 1, 3 and 7 days, with likely price ranges." icon={TrendingUp} onClick={() => navigate('/predict')} /></StaggerItem>
-          <StaggerItem><DeskTile label="Charts"      desc="Price action, indicators, overlays, and correlation views in one workspace."  icon={Activity}  onClick={() => navigate('/graph-analysis')} /></StaggerItem>
-          <StaggerItem><DeskTile label="Comparison"  desc="Check how often each model was right, against using no model at all."       icon={BarChart2}  onClick={() => navigate('/comparison')} /></StaggerItem>
-          <StaggerItem><DeskTile label="AI Insights" desc="Scanner signals, sentiment, and ranked setups across the market."             icon={Zap}        onClick={() => navigate('/ai-insights')} /></StaggerItem>
-          <StaggerItem><DeskTile label="Agent Desk"  desc="Track paper-trading sessions, equity curves, telemetry, and execution flow." icon={Bot}        onClick={() => navigate('/agent')} /></StaggerItem>
-          <StaggerItem><DeskTile label="World"       desc="Geopolitical risk, world headlines by topic, and the markets to watch."       icon={Globe}      onClick={() => navigate('/world')} /></StaggerItem>
-          <StaggerItem><DeskTile label="Online Income" desc="Shopify, dropshipping, YouTube and more, with sources and calculators."     icon={Briefcase}  onClick={() => navigate('/income')} /></StaggerItem>
-          <StaggerItem><DeskTile label="Learn"       desc="The ideas and indicators that matter, with a short quiz to check yourself."  icon={BookOpen}   onClick={() => navigate('/learn')} /></StaggerItem>
+          {NAV_ITEMS.filter((item) => TILE_TEXT[item.to]).map((item) => (
+            <StaggerItem key={item.to}><DeskTile {...item} desc={TILE_TEXT[item.to]} /></StaggerItem>
+          ))}
         </Stagger>
       </section>
 
@@ -356,12 +341,11 @@ export default function HomePage() {
         <section className="py-8 border-b border-surface-border">
           <div className="flex items-baseline justify-between mb-5">
             <div>
-              <div className="eyebrow mb-1">Fixtures</div>
-              <h2 className="section-title mb-0">Macro indicators</h2>
+              <h2 className="section-title mb-0">Economic indicators</h2>
             </div>
-            <div className="hidden md:flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.22em] text-parchment-faint">
+            <div className="hidden md:flex items-center gap-2 text-xs text-parchment-faint">
               <Globe className="w-3 h-3" />
-              {macroIsLive ? 'Source · FRED' : 'Example values · add a FRED key for live data'}
+              {macroIsLive ? 'Source: FRED' : 'Sample figures. Add a FRED key for live data'}
             </div>
           </div>
           <Stagger className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -390,8 +374,7 @@ export default function HomePage() {
         <section className="py-8 border-b border-surface-border">
           <div className="flex items-baseline justify-between mb-5">
             <div>
-              <div className="eyebrow mb-1">Editorial</div>
-              <h2 className="section-title mb-0">Macro AI insights</h2>
+              <h2 className="section-title mb-0">What the data suggests</h2>
             </div>
           </div>
           <Reveal className="card">
@@ -402,7 +385,7 @@ export default function HomePage() {
                     <SignalBadge signal={insight.sentiment ?? insight.signal} size="sm" />
                   </div>
                   <div className="flex-1 text-sm">
-                    <div className="font-display text-base text-parchment tracking-tight mb-1">
+                    <div className="font-display font-semibold text-base text-parchment mb-1">
                       {insight.title ?? insight.asset}
                     </div>
                     <div className="text-parchment-muted leading-relaxed">
@@ -420,8 +403,7 @@ export default function HomePage() {
       <section className="py-8 border-b border-surface-border">
         <div className="flex items-baseline justify-between mb-5">
           <div>
-            <div className="eyebrow mb-1">Wires</div>
-            <h2 className="section-title mb-0">From the market desk</h2>
+            <h2 className="section-title mb-0">Latest news</h2>
           </div>
         </div>
         <Reveal><NewsFeed category="general" maxItems={6} /></Reveal>
@@ -431,11 +413,11 @@ export default function HomePage() {
       <footer className="py-8 text-center">
         <div className="eyebrow mb-3">Disclaimer</div>
         <p className="max-w-xl mx-auto text-[11px] text-parchment-faint leading-relaxed">
-          All forecasts are generated by machine learning models and should be treated as
-          one tool among many in your research. Past performance is not indicative of future returns.
+          Forecasts come from statistical and machine learning models. Treat them as one input to your
+          own research. Past performance does not guarantee future returns.
         </p>
-        <div className="mt-4 font-mono text-[9px] uppercase tracking-[0.22em] text-parchment-faint">
-          Deep Stock Insights · A Birkbeck Research Project
+        <div className="mt-4 text-xs text-parchment-faint">
+          Deep Stock Insights
         </div>
       </footer>
     </div>

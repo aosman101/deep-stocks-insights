@@ -22,7 +22,7 @@ function PriceTicker({ asset, label, quote }) {
       title={`Open the ${asset} chart`}
       className="group flex items-center gap-2.5 border-r border-surface-border py-1 pr-5 last:border-r-0"
     >
-      <div className="font-mono text-[9px] uppercase tracking-[0.2em] text-parchment-faint transition-colors group-hover:text-ember-400">
+      <div className="text-xs text-parchment-faint transition-colors group-hover:text-ember-400">
         {label}
       </div>
       {price !== null ? (
@@ -61,15 +61,6 @@ export default function Navbar({ onMenuToggle, onSearch }) {
 
   return (
     <header className="relative flex-shrink-0 border-b border-surface-border bg-surface-card/70 backdrop-blur-md">
-      {/* Top meta strip */}
-      <div className="hidden lg:flex items-center justify-between px-8 py-1.5 border-b border-surface-border/60 font-mono text-[9px] uppercase tracking-[0.22em] text-parchment-faint">
-        <span>{issueDate}</span>
-        <span className="flex items-center gap-2">
-          <Radio className="w-2.5 h-2.5 text-bull animate-pulse" />
-          Live · NYSE · NASDAQ · CME · BINANCE
-        </span>
-      </div>
-
       {/* Main nav row */}
       <div className="flex items-center justify-between px-4 sm:px-6 lg:px-8 h-14">
         <div className="flex items-center gap-5 min-w-0">
@@ -104,7 +95,7 @@ export default function Navbar({ onMenuToggle, onSearch }) {
           <span className="hidden md:inline">Search</span>
           <kbd className="hidden border border-surface-border px-1.5 text-[10px] text-parchment-faint md:inline">Ctrl K</kbd>
         </button>
-        <div className="hidden lg:flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.18em] text-parchment-muted">
+        <div className="hidden lg:flex items-center gap-3 text-xs text-parchment-muted">
           <Clock className="w-3 h-3" />
           <span className="hidden md:inline">Updated</span>
           <span className="text-parchment">

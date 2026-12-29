@@ -13,9 +13,9 @@ function explain(value) {
 }
 
 const cellColor = (value) => {
-  if (value == null) return '#18181b'
+  if (value == null) return '#141a2e'
   const strength = Math.abs(value) * 0.7 + 0.04
-  return value >= 0 ? `rgba(16, 185, 129, ${strength})` : `rgba(239, 68, 68, ${strength})`
+  return value >= 0 ? `rgba(77, 130, 236, ${strength})` : `rgba(214, 125, 62, ${strength})`
 }
 
 export default function CorrelationHeatmap({ matrix }) {
@@ -76,7 +76,7 @@ export default function CorrelationHeatmap({ matrix }) {
       </div>
       <div className="mt-3 flex items-center gap-3 text-xs text-parchment-muted">
         <span>−1 opposite</span>
-        <span className="h-2 w-40" style={{ background: 'linear-gradient(90deg, #b13a3a, #27272a, #12805c)' }} />
+        <span className="h-2 w-40" style={{ background: 'linear-gradient(90deg, #9d6136, #1f2742, #3f69bb)' }} />
         <span>+1 together</span>
       </div>
     </div>

@@ -46,7 +46,7 @@ export default function TrendLine({ data, dataKey, name, format, reference, heig
             type="linear"
             dataKey={dataKey}
             name={name}
-            stroke={CHART.up}
+            stroke={CHART.brand}
             strokeWidth={2}
             dot={false}
             activeDot={{ r: 4, stroke: CHART.surface, strokeWidth: 2 }}

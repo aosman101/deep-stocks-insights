@@ -7,62 +7,41 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Graphite & Cobalt — layered dark slate + cobalt
+        // First light: midnight blue surfaces, with one glow that runs blue, lilac, rose, apricot.
+        // Green and red are kept for rising and falling prices only.
         surface: {
-          DEFAULT: '#0a0a0b',   // near-black base
-          card:    '#18181b',   // raised panel (zinc-900)
-          hover:   '#27272a',   // hover / elevated (zinc-800)
-          deep:    '#000000',   // deepest well
-          border:  '#27272a',   // hairline
-          ring:    '#3f3f46',   // ring (zinc-700)
+          DEFAULT: '#0b0f1e',   // page
+          card:    '#141a2e',   // raised panel
+          hover:   '#1f2742',   // hover / elevated
+          deep:    '#080b17',   // deepest well
+          border:  '#26304f',   // hairline
+          ring:    '#3b4873',   // stronger edge
         },
         parchment: {
-          DEFAULT: '#e4e4e7',   // primary text (zinc-200)
-          dim:     '#d4d4d8',   // dimmed (zinc-300)
-          muted:   '#a1a1aa',   // muted (zinc-400)
-          faint:   '#8a8a94',   // faint, still readable on cards
+          DEFAULT: '#e8ebf7',   // primary text
+          dim:     '#cdd3ea',
+          muted:   '#a0a9c8',
+          faint:   '#8b95b8',   // faint, still readable on cards
         },
-        // One neutral and one green across every page. The two faint greys are lifted
-        // so small text stays readable on dark cards.
-        gray:  { ...palette.zinc, 500: '#8e8e98', 600: '#83838d' },
-        green: palette.emerald,
-        // Backwards-compat aliases (existing pages use these)
-        accent: {
-          blue:   '#10b981',    // remapped to emerald for legacy refs
-          cyan:   '#06b6d4',    // sky cyan
-          green:  '#10b981',    // emerald (bullish)
-          red:    '#ef4444',    // rose (bearish)
-          amber:  '#f59e0b',    // retained warning gold
-          purple: '#8b5cf6',    // accent variety
+        gray: {
+          50: '#f5f6fc', 100: '#e8ebf7', 200: '#dbe0f1', 300: '#cdd3ea', 400: '#a0a9c8',
+          500: '#8f99bb', 600: '#8b95b8', 700: '#3b4873', 800: '#1f2742', 900: '#141a2e', 950: '#0b0f1e',
         },
-        ink: {
-          DEFAULT: '#e4e4e7',
-          dim:     '#d4d4d8',
-          muted:   '#a1a1aa',
-        },
+        green:  palette.emerald,
+        yellow: palette.amber,
+        // The brand blue. Older class names (ember, accent-blue) point at it too.
         ember: {
-          50:  '#ecfdf5',
-          100: '#d1fae5',
-          200: '#a7f3d0',
-          300: '#6ee7b7',
-          400: '#34d399',
-          500: '#10b981',       // primary emerald
-          600: '#059669',
-          700: '#047857',
-          800: '#065f46',
-          900: '#064e3b',
+          50: '#eef4ff', 100: '#dce8ff', 200: '#bfd5ff', 300: '#a3c2ff', 400: '#8ab2ff',
+          500: '#6ea0ff', 600: '#4d82ec', 700: '#3866c4', 800: '#294c94', 900: '#1d3667',
         },
-        btc:  '#f7931a',
-        gold: '#f5a524',
-        bull: '#10b981',        // emerald
-        bear: '#ef4444',        // rose
+        accent: { blue: '#6ea0ff', cyan: '#67d3e8', green: '#34d399', red: '#f87171', amber: '#f9c27a', purple: '#b597f2' },
+        dawn: { blue: '#6ea0ff', lilac: '#b597f2', rose: '#f29fb0', apricot: '#f9c27a' },
+        gold: '#f9c27a',
+        bull: '#34d399',
+        bear: '#f87171',
       },
-      // Square corners everywhere; `rounded-full` still gives circles.
-      borderRadius: { DEFAULT: '1px', md: '2px', lg: '2px', xl: '2px', '2xl': '2px', '3xl': '2px' },
       fontFamily: {
-        // Editorial display — dramatic at large sizes
-        display: ['Fraunces', 'Georgia', 'serif'],
-        // Technical body — characterful geometric sans
+        display: ['"Instrument Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
         sans: ['"Instrument Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
         // Tabular monospace for price data
         mono: ['"JetBrains Mono"', '"Fira Code"', 'ui-monospace', 'monospace'],
@@ -71,24 +50,15 @@ export default {
         tightest: '-0.04em',
         headline: '-0.03em',
       },
-      fontSize: {
-        // Editorial display scale
-        'display-xs': ['2.25rem', { lineHeight: '1', letterSpacing: '-0.03em' }],
-        'display-sm': ['3rem',    { lineHeight: '0.95', letterSpacing: '-0.035em' }],
-        'display-md': ['4rem',    { lineHeight: '0.9',  letterSpacing: '-0.04em' }],
-        'display-lg': ['5.5rem',  { lineHeight: '0.88', letterSpacing: '-0.045em' }],
-        'display-xl': ['8rem',    { lineHeight: '0.85', letterSpacing: '-0.05em' }],
-      },
       boxShadow: {
         'inset-border': 'inset 0 0 0 1px rgba(255, 255, 255, 0.04)',
-        'ember-glow':   '0 0 40px -8px rgba(16, 185, 129, 0.45)',
+        'ember-glow':   '0 0 40px -8px rgba(110, 160, 255, 0.45)',
         'card':         'inset 0 1px 0 0 rgba(255,255,255,0.03), 0 8px 28px -14px rgba(0,0,0,0.75)',
-        'card-hover':   'inset 0 1px 0 0 rgba(255,255,255,0.05), 0 20px 50px -18px rgba(16,185,129,0.32)',
+        'card-hover':   'inset 0 1px 0 0 rgba(255,255,255,0.05), 0 20px 50px -18px rgba(110,160,255,0.32)',
       },
       backgroundImage: {
         'grain':        "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.04 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")",
-        'ember-radial': 'radial-gradient(ellipse 80% 50% at 20% 0%, rgba(16,185,129,0.10), transparent 60%), radial-gradient(ellipse 60% 50% at 80% 100%, rgba(16,185,129,0.07), transparent 60%)',
-        'scanlines':    'repeating-linear-gradient(to bottom, transparent 0, transparent 2px, rgba(255,255,255,0.015) 2px, rgba(255,255,255,0.015) 3px)',
+        'ember-radial': 'radial-gradient(ellipse 80% 50% at 20% 0%, rgba(110,160,255,0.10), transparent 60%), radial-gradient(ellipse 60% 50% at 80% 100%, rgba(110,160,255,0.07), transparent 60%)',
       },
       animation: {
         'pulse-slow':  'pulse 3s cubic-bezier(0.4,0,0.6,1) infinite',

@@ -43,7 +43,7 @@ export default function FearGreedGauge({ value, classification, updated }) {
     <div className="card flex flex-col items-center gap-2">
       <div className="flex w-full items-center justify-between">
         <p className="eyebrow">Fear &amp; Greed</p>
-        <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-parchment-faint">Crypto sentiment</p>
+        <p className="text-xs text-parchment-faint">Crypto sentiment</p>
       </div>
       {known ? (
         <>
@@ -56,12 +56,12 @@ export default function FearGreedGauge({ value, classification, updated }) {
                 onMouseEnter={() => setHovered(item)} onMouseLeave={() => setHovered(null)}
               />
             ))}
-            <line x1={CX} y1={CY} x2={tipX} y2={tipY} stroke="#e4e4e7" strokeWidth="2.5" strokeLinecap="round" />
-            <circle cx={CX} cy={CY} r="5" fill="#e4e4e7" />
+            <line x1={CX} y1={CY} x2={tipX} y2={tipY} stroke="#e8ebf7" strokeWidth="2.5" strokeLinecap="round" />
+            <circle cx={CX} cy={CY} r="5" fill="#e8ebf7" />
           </svg>
           <div className="-mt-1 text-center">
-            <p className="font-display text-4xl font-light leading-none tabular-nums text-parchment">{Math.round(shown)}</p>
-            <p className="mt-2 flex items-center justify-center gap-2 font-mono text-[11px] uppercase tracking-[0.16em] text-parchment-dim">
+            <p className="font-display text-4xl font-semibold leading-none tabular-nums text-parchment">{Math.round(shown)}</p>
+            <p className="mt-2 flex items-center justify-center gap-2 text-xs text-parchment-dim">
               <span className="h-2 w-2" style={{ background: (hovered ?? zoneFor(target)).color }} />{label}
             </p>
           </div>
@@ -70,7 +70,7 @@ export default function FearGreedGauge({ value, classification, updated }) {
         <p className="py-14 text-center text-sm text-parchment-muted">The index is unavailable right now.</p>
       )}
       {known && updated && (
-        <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.18em] text-parchment-faint">
+        <p className="mt-1 text-xs text-parchment-faint">
           Updated · {new Date(/Z|[+-]\d\d:\d\d$/.test(updated) ? updated : `${updated}Z`).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
         </p>
       )}

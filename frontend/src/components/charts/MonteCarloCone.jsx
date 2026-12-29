@@ -47,9 +47,9 @@ export default function MonteCarloCone({ historicalData = [], projectionData = [
         className="mb-3"
         items={[
           { label: NAMES.close, color: CHART.ink },
-          { label: NAMES.median, color: CHART.up, dashed: true },
-          { label: NAMES.p25_p75, color: 'rgba(16,185,129,0.5)', block: true },
-          { label: NAMES.p5_p95, color: 'rgba(16,185,129,0.22)', block: true },
+          { label: NAMES.median, color: CHART.brand, dashed: true },
+          { label: NAMES.p25_p75, color: 'rgba(110,160,255,0.5)', block: true },
+          { label: NAMES.p5_p95, color: 'rgba(110,160,255,0.22)', block: true },
         ]}
       />
       <ResponsiveContainer width="100%" height={height}>
@@ -58,10 +58,10 @@ export default function MonteCarloCone({ historicalData = [], projectionData = [
           <XAxis dataKey="date" {...axisProps} minTickGap={36} />
           <YAxis {...axisProps} tickFormatter={formatAxisPrice} width={60} domain={['auto', 'auto']} />
           <Tooltip content={<ConeTooltip />} cursor={crosshair} isAnimationActive={false} />
-          <Area type="monotone" dataKey="p5_p95" fill={CHART.up} fillOpacity={0.18} stroke="none" {...motion} />
-          <Area type="monotone" dataKey="p25_p75" fill={CHART.up} fillOpacity={0.3} stroke="none" {...motion} />
+          <Area type="monotone" dataKey="p5_p95" fill={CHART.brand} fillOpacity={0.18} stroke="none" {...motion} />
+          <Area type="monotone" dataKey="p25_p75" fill={CHART.brand} fillOpacity={0.3} stroke="none" {...motion} />
           <Line type="monotone" dataKey="close" stroke={CHART.ink} strokeWidth={2} dot={false} {...motion} />
-          <Line type="monotone" dataKey="median" stroke={CHART.up} strokeWidth={2} strokeDasharray="5 4" dot={false} {...motion} />
+          <Line type="monotone" dataKey="median" stroke={CHART.brand} strokeWidth={2} strokeDasharray="5 4" dot={false} {...motion} />
           {today && <ReferenceLine x={today} stroke={CHART.quiet} strokeDasharray="2 3" label={{ value: 'Latest', position: 'top', fill: CHART.axis, fontSize: 10 }} />}
         </ComposedChart>
       </ResponsiveContainer>

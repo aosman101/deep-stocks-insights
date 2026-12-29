@@ -179,8 +179,8 @@ export default function GraphAnalysisPage() {
   return (
     <div className="max-w-6xl mx-auto space-y-4">
       <PageHeader
-        eyebrow="Chart desk" icon={LineChart} title="Graph" accent="analysis"
-        description="Up to 25 years of prices with indicators. Drag across the chart to zoom in."
+        title="Charts and indicators"
+        description="Up to 25 years of price history. Drag across the chart to zoom in on any period."
       >
           <AssetSelector value={asset} onChange={setAsset} />
           <SegmentedControl label="Period" size="sm" options={PERIOD_OPTIONS} value={period} onChange={setPeriod} />
@@ -245,7 +245,7 @@ export default function GraphAnalysisPage() {
           <Reveal className="card">
             <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
               <div>
-                <h2 className="font-display text-2xl font-light text-parchment">{asset}</h2>
+                <h2 className="font-display text-2xl font-semibold text-parchment">{asset}</h2>
                 <p className="text-xs text-parchment-muted" aria-live="polite">
                   {dateRangeLabel} · {zoom.visible.length.toLocaleString('en-US')} sessions
                   {windowChange != null && (
@@ -288,7 +288,7 @@ export default function GraphAnalysisPage() {
           {indData && (
             <Reveal className="card">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-sm font-semibold text-white">Technical Indicators</h2>
+                <h2 className="text-sm font-semibold text-white">Technical indicators</h2>
                 <div className="flex flex-wrap gap-1.5">
                   {INDICATOR_OPTIONS.map((option) => (
                     <ToggleChip key={option.id} label={option.id} active={indicators.includes(option.id)} onClick={() => toggleIndicator(option.id)} />
@@ -302,7 +302,7 @@ export default function GraphAnalysisPage() {
           {/* Key indicator values */}
           {indData && summary && Object.keys(summary).length > 0 && (
             <div className="card">
-              <h2 className="text-sm font-semibold text-white mb-3">Current Indicator Values</h2>
+              <h2 className="text-sm font-semibold text-white mb-3">Latest readings</h2>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
                 {[
                   { key: 'rsi_14',        label: 'RSI (14)' },
@@ -335,14 +335,14 @@ export default function GraphAnalysisPage() {
             <div className="grid gap-4 md:grid-cols-2">
               {pivots && (
                 <Reveal className="card">
-                  <h2 className="text-sm font-semibold text-white">Pivot Points</h2>
-                  <p className="text-xs text-gray-500">Classic levels where price has a habit of pausing</p>
+                  <h2 className="text-sm font-semibold text-white">Pivot points</h2>
+                  <p className="text-xs text-gray-500">Levels traders often watch for a pause or turn</p>
                   <PriceLadder price={summary.current_price ?? lastClose} levels={['r3', 'r2', 'r1', 'pp', 's1', 's2', 's3'].map((key) => ({ label: key.toUpperCase(), value: pivots[key] }))} />
                 </Reveal>
               )}
               {fib && (
                 <Reveal className="card" delay={0.08}>
-                  <h2 className="text-sm font-semibold text-white">Fibonacci Retracement</h2>
+                  <h2 className="text-sm font-semibold text-white">Fibonacci levels</h2>
                   <p className="text-xs text-gray-500">Levels based on the recent swing high and low</p>
                   <PriceLadder price={summary.current_price ?? lastClose} levels={Object.entries(fib).filter(([, value]) => typeof value === 'number').map(([key, value]) => ({ label: key.replace('fib_', ''), value }))} />
                 </Reveal>
@@ -353,7 +353,7 @@ export default function GraphAnalysisPage() {
           {/* Correlation heatmap */}
           {indData && corr && (
             <div className="card">
-              <h2 className="text-sm font-semibold text-white mb-3">Correlation Matrix</h2>
+              <h2 className="text-sm font-semibold text-white mb-3">How the measures move together</h2>
               <CorrelationHeatmap matrix={corr} />
             </div>
           )}

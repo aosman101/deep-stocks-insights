@@ -18,7 +18,7 @@ export default function MacroCard({ seriesId, value }) {
     <div tabIndex={0} onPointerMove={followPointer} className="card-hover spotlight group h-full min-h-[9rem] overflow-hidden">
       <p className="eyebrow">{meta.label}</p>
       <p className="truncate text-[11px] text-parchment-muted">{meta.desc}</p>
-      <p className="mt-3 font-display text-3xl leading-none text-parchment tabular-nums transition-transform duration-300 group-hover:-translate-y-0.5">
+      <p className="mt-3 font-display font-semibold text-3xl leading-none text-parchment tabular-nums transition-transform duration-300 group-hover:-translate-y-0.5">
         <AnimatedNumber value={value} from={0} format={(number) => `${number.toFixed(2)}${meta.unit}`} />
       </p>
       <p

@@ -147,7 +147,7 @@ export default function AssetSelector({ value, onChange, assetType = 'all', allo
                 >
                   <span className="w-14 text-left font-mono font-semibold">{item.symbol}</span>
                   <span className="flex-1 truncate text-left text-xs text-parchment-muted">{item.name}</span>
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-parchment-faint">{item.type}</span>
+                  <span className="text-xs text-parchment-faint">{item.type}</span>
                 </button>
               ))}
             </div>

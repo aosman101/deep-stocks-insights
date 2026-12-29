@@ -42,7 +42,7 @@ export default function Quiz({ questions }) {
         >
           {finished ? (
             <div className="py-6 text-center" role="status">
-              <p className="font-display text-6xl font-light text-parchment"><AnimatedNumber value={score} from={0} /><span className="text-parchment-faint">/{questions.length}</span></p>
+              <p className="font-display text-6xl font-semibold text-parchment"><AnimatedNumber value={score} from={0} /><span className="text-parchment-faint">/{questions.length}</span></p>
               <p className="mx-auto mt-3 max-w-md text-sm text-parchment-muted">
                 {score === questions.length ? 'All correct. You read the market the way this site does.' : score >= questions.length / 2 ? 'A solid base. The modules above cover the ones you missed.' : 'Worth another look at the modules above, then try again.'}
               </p>
@@ -51,13 +51,13 @@ export default function Quiz({ questions }) {
           ) : (
             <>
               <p className="eyebrow mb-2">Question {at + 1} of {questions.length}</p>
-              <h3 className="mb-4 font-display text-xl font-light text-parchment">{item.question}</h3>
+              <h3 className="mb-4 font-display text-xl font-semibold text-parchment">{item.question}</h3>
               <div className="space-y-2">
                 {item.options.map((option, index) => (
                   <button
                     key={option} type="button" disabled={answered}
                     onClick={() => setAnswers([...answers, index])}
-                    className={`flex w-full items-center justify-between gap-3 border px-4 py-3 text-left text-sm text-parchment transition-all duration-200 ${tone(index)}`}
+                    className={`flex w-full items-center justify-between gap-3 rounded-lg border px-4 py-3 text-left text-sm text-parchment transition-all duration-200 ${tone(index)}`}
                   >
                     {option}
                     {answered && index === item.answer && <Check className="h-4 w-4 flex-shrink-0 text-ember-400" aria-label="Correct answer" />}

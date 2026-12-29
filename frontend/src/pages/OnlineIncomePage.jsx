@@ -87,9 +87,9 @@ function OrderBreakdown({ values, result }) {
     ['Product', Number(values.product_cost), '#3987e5'],
     ['Shipping', Number(values.shipping_cost), '#c98500'],
     ['Ads', Number(values.ad_cost_per_order), '#d55181'],
-    ['Card fee', result.card_fee_per_order, '#a1a1aa'],
-    ['Refunds', result.lost_to_refunds_per_order, '#ef4444'],
-    ['Profit', Math.max(result.profit_per_order, 0), '#10b981'],
+    ['Card fee', result.card_fee_per_order, '#a0a9c8'],
+    ['Refunds', result.lost_to_refunds_per_order, '#f87171'],
+    ['Profit', Math.max(result.profit_per_order, 0), '#34d399'],
   ].filter(([, amount]) => amount > 0)
   const total = parts.reduce((sum, [, amount]) => sum + amount, 0)
   if (!(price > 0) || !total) return null
@@ -228,8 +228,8 @@ export default function OnlineIncomePage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <PageHeader
-        eyebrow="Income desk" icon={Briefcase} title="Earning" accent="online"
-        description="Realistic ways to earn online, what can go wrong, and whether the numbers work."
+        title="Earn online"
+        description="Realistic ways to earn, what can go wrong, and calculators to check whether the numbers work."
       />
 
       <SegmentedControl
@@ -249,11 +249,11 @@ export default function OnlineIncomePage() {
                 aria-pressed={active}
                 onPointerMove={followPointer}
                 onClick={() => setParams({ idea: guide.key }, { replace: true })}
-                className="spotlight relative flex flex-col items-start border border-surface-border bg-surface-card/80 p-5 text-left transition-colors hover:border-surface-ring"
+                className="spotlight relative flex flex-col items-start rounded-xl border border-surface-border bg-surface-card/80 p-5 text-left transition-colors hover:border-surface-ring"
               >
-                {active && <motion.span layoutId="guide-active" transition={SPRING} className="pointer-events-none absolute -inset-px border border-ember-500 bg-ember-500/5" />}
+                {active && <motion.span layoutId="guide-active" transition={SPRING} className="pointer-events-none absolute -inset-px rounded-xl border border-ember-500 bg-ember-500/5" />}
                 <span className="eyebrow block">{guide.group}</span>
-                <span className="mt-2 block font-display text-lg text-white">{guide.name}</span>
+                <span className="mt-2 block font-display font-semibold text-lg text-white">{guide.name}</span>
                 <span className="mt-2 block text-xs text-gray-400">Start cost: {guide.start_cost} · First income: {guide.first_income}</span>
               </motion.button>
             )
@@ -268,7 +268,7 @@ export default function OnlineIncomePage() {
         transition={{ duration: 0.2, ease: EASE }}
       >
         <div>
-          <h2 className="font-display text-3xl font-light text-white">{selected.name}</h2>
+          <h2 className="font-display text-3xl font-semibold text-white">{selected.name}</h2>
           <p className="mt-1 text-sm text-gray-300">{selected.summary}</p>
           <p className="mt-2 text-sm text-gray-400">Suits: {selected.good_for}</p>
           <p className="mt-1 text-sm text-gray-400">Effort: {selected.effort}</p>
