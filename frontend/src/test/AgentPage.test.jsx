@@ -12,7 +12,7 @@ vi.mock('../services/api', () => ({
 }))
 
 const saved = {
-  id: 7, name: 'First agent', status: 'paused', assets: ['BTC'], initial_capital: 10000, current_capital: 10000,
+  id: 7, name: 'First agent', status: 'paused', assets: 'BTC', initial_capital: 10000, current_capital: 10000,
   risk_per_trade: 0.02, max_open_trades: 5, created_at: '2026-01-01T00:00:00Z',
 }
 

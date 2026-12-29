@@ -143,7 +143,7 @@ export default function PriceChart({ data = [], height = 320, showSMA = true, sh
         ]}
       />
       <ResponsiveContainer width="100%" height={height}>
-        <ComposedChart data={rows} syncId={syncId} margin={{ top: 8, right: 16, bottom: 4, left: 0 }} {...dragHandlers}>
+        <ComposedChart data={rows} syncId={syncId} margin={{ top: 8, right: 28, bottom: 4, left: 0 }} {...dragHandlers}>
           <CartesianGrid stroke={CHART.grid} vertical={false} />
           <XAxis {...xAxis} />
           <YAxis domain={domain} {...axisProps} tickFormatter={formatAxisPrice} width={60} />
@@ -166,7 +166,7 @@ export default function PriceChart({ data = [], height = 320, showSMA = true, sh
         <>
           <p className="ml-[60px] mt-2 text-xs text-parchment-muted">Volume</p>
           <ResponsiveContainer width="100%" height={64}>
-            <BarChart data={rows} syncId={syncId} margin={{ top: 4, right: 16, bottom: 0, left: 0 }}>
+            <BarChart data={rows} syncId={syncId} margin={{ top: 4, right: 28, bottom: 0, left: 0 }}>
               <XAxis {...xAxis} hide />
               <YAxis {...axisProps} width={60} tickCount={2} tickFormatter={formatCompact} />
               <Tooltip content={<VolumeTooltip />} cursor={{ fill: CHART.ink, fillOpacity: 0.06 }} isAnimationActive={false} />

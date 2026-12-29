@@ -249,7 +249,7 @@ export default function OnlineIncomePage() {
                 aria-pressed={active}
                 onPointerMove={followPointer}
                 onClick={() => setParams({ idea: guide.key }, { replace: true })}
-                className="spotlight relative border border-surface-border bg-surface-card/80 p-5 text-left transition-colors hover:border-surface-ring"
+                className="spotlight relative flex flex-col items-start border border-surface-border bg-surface-card/80 p-5 text-left transition-colors hover:border-surface-ring"
               >
                 {active && <motion.span layoutId="guide-active" transition={SPRING} className="pointer-events-none absolute -inset-px border border-ember-500 bg-ember-500/5" />}
                 <span className="eyebrow block">{guide.group}</span>

@@ -5,6 +5,7 @@ import { clampWindow, MIN_POINTS } from '../lib/chart'
 import { errorText } from '../lib/errorText'
 import { passwordStrength } from '../lib/password'
 import { QUIZ } from '../lib/quiz'
+import { insightText } from '../lib/scan'
 
 describe('clampWindow', () => {
   it('puts a backwards drag in order', () => expect(clampWindow(50, 20, 100)).toEqual([20, 50]))
@@ -65,4 +66,12 @@ describe('quiz questions', () => {
       expect(new Set(item.options).size).toBe(item.options.length)
     })
   })
+})
+
+describe('insightText', () => {
+  const insight = 'Shopify is currently priced at $175.81. The LightGBM model forecasts a fall of 0.00% to approximately $157.61 in the next session. Rsi at 65 is neutral.'
+  it('drops the forecast sentence when no model is trained', () => {
+    expect(insightText({ insight, model_used: 'indicators' })).toBe('Shopify is currently priced at $175.81. Rsi at 65 is neutral.')
+  })
+  it('keeps the text of a real forecast', () => expect(insightText({ insight, model_used: 'lightgbm' })).toBe(insight))
 })

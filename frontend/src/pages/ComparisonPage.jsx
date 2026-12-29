@@ -15,7 +15,7 @@ import AnimatedNumber from '../components/motion/AnimatedNumber'
 import { Reveal, Stagger, StaggerItem } from '../components/motion/Reveal'
 import { ChartLegend, crosshair, TooltipBox, TooltipRow } from '../components/charts/ChartParts'
 import { useChartMotion } from '../hooks/useChartMotion'
-import { axisProps, CHART, formatAxisPrice, formatChartPrice } from '../lib/chart'
+import { axisProps, CHART, dayFormatter, formatAxisPrice, formatChartPrice } from '../lib/chart'
 import DirectionCheckTable from '../components/predict/DirectionCheckTable'
 import { useAuth } from '../context/AuthContext'
 import {
@@ -77,6 +77,8 @@ function canonicalMethodKey(value) {
   if (!value) return 'ensemble'
   return METHOD_ALIASES[String(value).toLowerCase()] ?? 'ensemble'
 }
+
+const formatLogDay = dayFormatter(0, 0)   // the log covers a few weeks, so no year
 
 function LogTooltip({ active, payload }) {
   const row = active && payload?.[0]?.payload
@@ -416,9 +418,9 @@ export default function ComparisonPage() {
                     items={[{ label: 'Actual', color: CHART.ink }, { label: 'Predicted', color: CHART.blue, dashed: true }, { label: 'Close before', color: CHART.quiet }]}
                   />
                   <ResponsiveContainer width="100%" height={280}>
-                    <ComposedChart data={comparisonRows} syncId="forecasts" margin={{ top: 8, right: 16, bottom: 4, left: 0 }}>
+                    <ComposedChart data={comparisonRows} syncId="forecasts" margin={{ top: 8, right: 28, bottom: 4, left: 0 }}>
                       <CartesianGrid stroke={CHART.grid} vertical={false} />
-                      <XAxis dataKey="date" {...axisProps} minTickGap={40} />
+                      <XAxis dataKey="date" {...axisProps} minTickGap={40} tickFormatter={formatLogDay} />
                       <YAxis {...axisProps} tickFormatter={formatAxisPrice} width={60} domain={['auto', 'auto']} />
                       <Tooltip content={<LogTooltip />} cursor={crosshair} isAnimationActive={false} />
                       <Line type="monotone" dataKey="current_close" stroke={CHART.quiet} strokeWidth={1} dot={false} {...chartMotion} />
@@ -430,9 +432,9 @@ export default function ComparisonPage() {
                   <h2 className="mt-6 text-sm font-semibold text-white">Size of each miss</h2>
                   <ChartLegend className="my-3" items={[{ label: 'Direction right', color: CHART.up, block: true }, { label: 'Direction wrong', color: CHART.down, block: true }]} />
                   <ResponsiveContainer width="100%" height={150}>
-                    <ComposedChart data={comparisonRows} syncId="forecasts" margin={{ top: 4, right: 16, bottom: 4, left: 0 }}>
+                    <ComposedChart data={comparisonRows} syncId="forecasts" margin={{ top: 4, right: 28, bottom: 4, left: 0 }}>
                       <CartesianGrid stroke={CHART.grid} vertical={false} />
-                      <XAxis dataKey="date" {...axisProps} minTickGap={40} />
+                      <XAxis dataKey="date" {...axisProps} minTickGap={40} tickFormatter={formatLogDay} />
                       <YAxis {...axisProps} width={60} tickFormatter={formatAxisPrice} />
                       <Tooltip content={() => null} cursor={{ fill: CHART.ink, fillOpacity: 0.06 }} isAnimationActive={false} />
                       <Bar dataKey="error" maxBarSize={10} {...chartMotion}>
@@ -481,9 +483,9 @@ export default function ComparisonPage() {
               </div>
               {backtest.equity_curve?.length > 0 ? (
                 <ResponsiveContainer width="100%" height={180}>
-                  <ComposedChart data={backtest.equity_curve} margin={{ top: 4, right: 16, bottom: 4, left: 8 }}>
+                  <ComposedChart data={backtest.equity_curve} margin={{ top: 4, right: 28, bottom: 4, left: 8 }}>
                     <CartesianGrid stroke={CHART.grid} vertical={false} />
-                    <XAxis dataKey="date" {...axisProps} minTickGap={40} />
+                    <XAxis dataKey="date" {...axisProps} minTickGap={40} tickFormatter={dayFormatter(backtest.equity_curve[0]?.date, backtest.equity_curve.at(-1)?.date)} />
                     <YAxis {...axisProps} width={40} domain={['auto', 'auto']} />
                     <Tooltip content={<EquityTooltip />} cursor={crosshair} isAnimationActive={false} />
                     <ReferenceLine y={100} stroke={CHART.quiet} strokeDasharray="3 3" />

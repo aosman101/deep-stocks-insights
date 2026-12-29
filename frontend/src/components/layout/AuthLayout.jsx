@@ -39,7 +39,7 @@ export default function AuthLayout({ tag, title, subtitle, children }) {
 
       <div className="relative z-10 grid grid-cols-1 lg:min-h-screen lg:grid-cols-[1.25fr_1fr]">
         <div className="relative order-2 flex min-w-0 flex-col overflow-hidden border-t border-surface-border/60 p-8 lg:order-1 lg:border-r lg:border-t-0 lg:p-12 xl:p-16">
-          <svg viewBox="0 0 700 240" preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 w-full opacity-40" aria-hidden="true">
+          <svg viewBox="0 0 700 240" preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 bottom-0 h-[26%] w-full opacity-40" aria-hidden="true">
             <defs>
               <linearGradient id="auth-fill" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="#10b981" stopOpacity="0.28" />

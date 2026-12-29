@@ -312,7 +312,7 @@ export default function AdminPage() {
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-parchment-faint" />
               <input className="input w-44 py-1.5 pl-8 text-xs" placeholder="Find a user" value={query} onChange={(event) => setQuery(event.target.value)} />
             </label>
-            <span className="text-xs text-gray-500">{users.length} users</span>
+            <span className="text-xs text-gray-500">{users.length} {users.length === 1 ? 'user' : 'users'}</span>
             <button
               onClick={fetchUsers}
               aria-label="Refresh users"

@@ -12,7 +12,7 @@ import AnimatedNumber from '../components/motion/AnimatedNumber'
 import Expandable from '../components/motion/Expandable'
 import { Reveal, Stagger, StaggerItem } from '../components/motion/Reveal'
 import { useChartZoom } from '../hooks/useChartZoom'
-import { formatChartPrice } from '../lib/chart'
+import { formatChartPrice, formatCompact } from '../lib/chart'
 import PriceChart from '../components/charts/PriceChart'
 import IndicatorChart from '../components/charts/IndicatorChart'
 import CorrelationHeatmap from '../components/charts/CorrelationHeatmap'
@@ -322,7 +322,7 @@ export default function GraphAnalysisPage() {
                       {typeof summary[key] === 'number'
                         ? summary[key] >= 10000
                           ? summary[key].toExponential(2)
-                          : summary[key].toFixed(2)
+                          : Math.abs(summary[key]) >= 1e6 ? formatCompact(summary[key]) : summary[key].toFixed(2)
                         : summary[key]}
                     </p>
                   </div>

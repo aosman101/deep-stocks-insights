@@ -15,7 +15,7 @@ export const CHART = {
 export const axisProps = { tick: { fill: CHART.axis, fontSize: 10 }, tickLine: false, axisLine: false }
 
 export const formatAxisPrice = (value) =>
-  Math.abs(value) >= 1000 ? `$${(value / 1000).toFixed(1)}k` : `$${value.toFixed(Math.abs(value) < 10 ? 3 : 0)}`
+  value === 0 ? '$0' : Math.abs(value) >= 1000 ? `$${(value / 1000).toFixed(1)}k` : `$${value.toFixed(Math.abs(value) < 10 ? 3 : 0)}`
 
 export const formatChartPrice = (value) =>
   value == null ? '—' : Number(value).toLocaleString('en-US', { maximumFractionDigits: Math.abs(value) < 10 ? 4 : 2 })

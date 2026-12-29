@@ -62,7 +62,7 @@ function Pane({ pane, rows, syncId, height }) {
         {pane.lines.length > 1 && <ChartLegend items={pane.lines.map(([, label, color]) => ({ label, color }))} />}
       </div>
       <ResponsiveContainer width="100%" height={height}>
-        <ComposedChart data={rows} syncId={syncId} margin={{ top: 4, right: 16, left: 0, bottom: 0 }}>
+        <ComposedChart data={rows} syncId={syncId} margin={{ top: 4, right: 28, left: 0, bottom: 0 }}>
           <CartesianGrid stroke={CHART.grid} vertical={false} />
           <XAxis dataKey="index" hide />
           <YAxis domain={pane.domain ?? ['auto', 'auto']} ticks={pane.ticks} {...axisProps} width={60} tickFormatter={formatCompact} />

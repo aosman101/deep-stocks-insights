@@ -20,7 +20,7 @@ import SignalBadge from '../components/ui/SignalBadge'
 import NewsFeed from '../components/ui/NewsFeed'
 import {
   TrendingUp, TrendingDown, Activity, BarChart2,
-  Zap, Globe, ArrowUpRight, Bot, LineChart, Briefcase,
+  Zap, Globe, ArrowUpRight, Bot, LineChart, Briefcase, BookOpen,
 } from 'lucide-react'
 
 const TOP_ASSETS = ['BTC', 'ETH', 'GOLD', 'TSLA', 'AAPL', 'MSFT', 'NVDA', 'AMZN']
@@ -335,7 +335,7 @@ export default function HomePage() {
             <h2 className="section-title mb-0">Choose your desk</h2>
           </div>
           <div className="hidden md:block font-mono text-[10px] uppercase tracking-[0.22em] text-parchment-faint">
-            7 departments
+            8 departments
           </div>
         </div>
 
@@ -347,6 +347,7 @@ export default function HomePage() {
           <StaggerItem><DeskTile label="Agent Desk"  desc="Track paper-trading sessions, equity curves, telemetry, and execution flow." icon={Bot}        onClick={() => navigate('/agent')} /></StaggerItem>
           <StaggerItem><DeskTile label="World"       desc="Geopolitical risk, world headlines by topic, and the markets to watch."       icon={Globe}      onClick={() => navigate('/world')} /></StaggerItem>
           <StaggerItem><DeskTile label="Online Income" desc="Shopify, dropshipping, YouTube and more, with sources and calculators."     icon={Briefcase}  onClick={() => navigate('/income')} /></StaggerItem>
+          <StaggerItem><DeskTile label="Learn"       desc="The ideas and indicators that matter, with a short quiz to check yourself."  icon={BookOpen}   onClick={() => navigate('/learn')} /></StaggerItem>
         </Stagger>
       </section>
 

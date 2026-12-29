@@ -1,9 +1,8 @@
 /** Direction calls, shown only where the model beat plain guessing on unseen prices. */
 import { CheckCircle2, EyeOff, HelpCircle, TrendingDown, TrendingUp } from 'lucide-react'
-import { motion } from 'motion/react'
-import { EASE } from '../../lib/motion'
 import { Reveal } from '../motion/Reveal'
 import { SkeletonCard } from '../ui/Skeleton'
+import Meter from '../motion/Meter'
 
 const STATUS = {
   passed: { icon: CheckCircle2, text: 'Passed its test', tone: 'text-emerald-300' },
@@ -38,13 +37,7 @@ function ScoreBars({ check }) {
       {rows.map(([label, value, tone]) => (
         <div key={label} className="grid grid-cols-[6.5rem_1fr_3rem] items-center gap-2 text-xs">
           <span className="text-parchment-muted">{label}</span>
-          <span className="h-2 overflow-hidden bg-surface-hover" aria-hidden="true">
-            <motion.span
-              className={`block h-full origin-left ${tone}`}
-              initial={{ scaleX: 0 }} whileInView={{ scaleX: place(value) }} viewport={{ once: true }}
-              transition={{ duration: 0.8, ease: EASE }}
-            />
-          </span>
+          <Meter value={place(value) * 100} className="h-2 bg-surface-hover" barClassName={tone} />
           <span className="text-right font-mono text-parchment-dim">{value}%</span>
         </div>
       ))}

@@ -13,6 +13,7 @@ import Expandable from '../components/motion/Expandable'
 import { Reveal, Stagger, StaggerItem } from '../components/motion/Reveal'
 import { AnimatePresence, motion } from 'motion/react'
 import { EASE, SPRING } from '../lib/motion'
+import { insightText, withoutModel } from '../lib/scan'
 import {
   Sparkles, RefreshCw, TrendingUp, TrendingDown, Minus,
   ChevronDown, BarChart2, Activity, Gauge, Target,
@@ -24,6 +25,13 @@ const SORTS = [{ value: 'score', label: 'Score' }, { value: 'change', label: 'Ch
 const MAX_LISTED = 60
 
 // ─── Score bar ─────────────────────────────────────────────────
+/** The model's forecast change, or a plain note when there is no trained model behind it. */
+function ForecastChange({ row, className = '' }) {
+  const change = row.predicted_change_pct
+  if (withoutModel(row) || change == null) return <p className={`${className} text-parchment-muted`}>no forecast</p>
+  return <p className={`${className} ${change >= 0 ? 'text-green-400' : 'text-red-400'}`}>{change >= 0 ? '+' : ''}{change.toFixed(2)}%</p>
+}
+
 function ScoreBar({ score }) {
   const tone = score > 0.25 ? 'text-bull' : score < -0.25 ? 'text-bear' : 'text-parchment-dim'
   return (
@@ -130,11 +138,7 @@ function HeatmapCell({ r, onClick, dimmed, onPoint }) {
       style={{ background: bg, borderColor: border }}
     >
       <p className="font-mono font-bold text-white text-xs">{r.symbol}</p>
-      <p className={`text-xs font-medium mt-0.5 ${
-        r.predicted_change_pct >= 0 ? 'text-green-400' : 'text-red-400'
-      }`}>
-        {r.predicted_change_pct >= 0 ? '+' : ''}{r.predicted_change_pct?.toFixed(1)}%
-      </p>
+      <p className="mt-0.5 font-mono text-xs text-parchment-dim">{score >= 0 ? '+' : ''}{score.toFixed(2)}</p>
     </button>
   )
 }
@@ -161,9 +165,7 @@ function AssetRow({ r, expanded, onToggle }) {
         <div className="flex items-center gap-3 flex-shrink-0">
           <div className="text-right w-24">
             <p className="text-sm font-mono text-white">${r.current_price?.toLocaleString('en-US', { maximumFractionDigits: 2 })}</p>
-            <p className={`text-xs font-mono ${r.predicted_change_pct >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-              {r.predicted_change_pct >= 0 ? '+' : ''}{r.predicted_change_pct?.toFixed(2)}%
-            </p>
+            <ForecastChange row={r} className="font-mono text-xs" />
           </div>
           <SignalBadge signal={r.signal} size="sm" />
           <ChevronDown className={`h-4 w-4 text-gray-400 transition-transform duration-300 ${expanded ? 'rotate-180' : ''}`} />
@@ -174,7 +176,7 @@ function AssetRow({ r, expanded, onToggle }) {
         <div className="px-4 pb-4 pt-1 space-y-3">
           {/* Insight text */}
           <p className="text-sm text-gray-300 leading-relaxed bg-surface-hover rounded-lg px-3 py-2">
-            {r.insight}
+            {insightText(r)}
           </p>
 
           {/* Indicator details grid */}
@@ -235,7 +237,7 @@ function AssetRow({ r, expanded, onToggle }) {
             <span className="text-xs text-gray-400">Overall: {r.overall_indicator_signal ?? '—'}</span>
             <span className="text-xs text-gray-600">|</span>
             <span className="text-xs text-gray-400">Model: {r.model_used === 'lightgbm' ? 'LightGBM' : 'Indicators only'}</span>
-            {r.confidence != null && (
+            {r.confidence != null && !withoutModel(r) && (
               <>
                 <span className="text-xs text-gray-600">|</span>
                 <span className="text-xs text-gray-400">Confidence: {r.confidence.toFixed(1)}%</span>
@@ -341,6 +343,7 @@ export default function AIInsightsPage() {
 
   // Top gainers and losers
   const allResults = result?.all_results ?? []
+  const unmodelled = allResults.filter(withoutModel).length
   const topGainers = [...allResults].filter(r => r.predicted_change_pct > 0).sort((a, b) => b.predicted_change_pct - a.predicted_change_pct).slice(0, 4)
   const topLosers = [...allResults].filter(r => r.predicted_change_pct < 0).sort((a, b) => a.predicted_change_pct - b.predicted_change_pct).slice(0, 4)
 
@@ -422,6 +425,13 @@ export default function AIInsightsPage() {
             </Stagger>
           </div>
 
+          {unmodelled > 0 && (
+            <p className="flex items-start gap-2 border-l-2 border-gold bg-surface-card px-4 py-3 text-sm text-parchment-dim">
+              <Info className="mt-0.5 h-4 w-4 flex-shrink-0 text-gold" aria-hidden="true" />
+              {unmodelled} of these assets have no trained LightGBM model yet. They are scored from indicators alone and show no forecast. An admin can train the models on the Admin page.
+            </p>
+          )}
+
           {/* ─── Top Movers ─── */}
           {(topGainers.length > 0 || topLosers.length > 0) && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -472,9 +482,9 @@ export default function AIInsightsPage() {
             <p className="mb-3 min-h-5 text-sm text-parchment-muted" aria-live="polite">
               {pointed ? (
                 <>
-                  <span className="font-mono text-parchment">{pointed.symbol}</span> {pointed.name}: score {pointed.score?.toFixed(2)}, ${pointed.current_price?.toLocaleString('en-US', { maximumFractionDigits: 2 })}, model says {pointed.signal}. Click to open its forecast.
+                  <span className="font-mono text-parchment">{pointed.symbol}</span> {pointed.name}: score {pointed.score?.toFixed(2)}, ${pointed.current_price?.toLocaleString('en-US', { maximumFractionDigits: 2 })}, {withoutModel(pointed) ? 'indicators say' : `forecast ${pointed.predicted_change_pct >= 0 ? '+' : ''}${pointed.predicted_change_pct?.toFixed(2)}%, scanner says`} {pointed.signal}. Click to open its forecast.
                 </>
-              ) : 'Point at a square for details.'}
+              ) : 'Each square shows its score from −1 to +1. Point at one for details.'}
             </p>
             <Stagger gap={0.012} className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2" onMouseLeave={() => setPointed(null)}>
               {allResults.map(r => (
@@ -501,17 +511,15 @@ export default function AIInsightsPage() {
                         <span className="font-mono font-bold text-white text-sm">{r.symbol}</span>
                         <SignalBadge signal={r.signal} size="sm" />
                         <span className="text-xs text-gray-500">{r.name}</span>
-                        {r.confidence != null && (
+                        {r.confidence != null && !withoutModel(r) && (
                           <span className="text-xs text-gray-600 ml-auto">{r.confidence.toFixed(0)}% conf</span>
                         )}
                       </div>
-                      <p className="text-xs text-gray-400 leading-relaxed">{r.insight}</p>
+                      <p className="text-xs text-gray-400 leading-relaxed">{insightText(r)}</p>
                     </div>
                     <div className="text-right flex-shrink-0">
                       <p className="text-sm font-mono text-white">${r.current_price?.toLocaleString('en-US', { maximumFractionDigits: 2 })}</p>
-                      <p className={`text-xs font-medium ${r.predicted_change_pct >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-                        {r.predicted_change_pct >= 0 ? '+' : ''}{r.predicted_change_pct?.toFixed(2)}%
-                      </p>
+                      <ForecastChange row={r} className="text-xs font-medium" />
                     </div>
                   </StaggerItem>
                 ))}

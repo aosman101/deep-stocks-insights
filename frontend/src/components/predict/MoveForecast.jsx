@@ -6,6 +6,7 @@ import TrendLine from '../charts/TrendLine'
 import AnimatedNumber from '../motion/AnimatedNumber'
 import { Reveal, Stagger, StaggerItem } from '../motion/Reveal'
 import { Skeleton, SkeletonCard } from '../ui/Skeleton'
+import { useSeen } from '../../hooks/useSeen'
 import { EASE } from '../../lib/motion'
 
 const HORIZON_LABELS = { '1d': 'Next day', '3d': 'Next 3 days', '7d': 'Next 7 days' }
@@ -21,6 +22,7 @@ const formatChance = (value) => (value < 1 ? 'under 1%' : `${Math.round(value)}%
 
 /** Where the 50% and 90% ranges sit around today's price. They grow outwards from it. */
 function RangeBar({ row, price, widest, focus }) {
+  const [track, seen] = useSeen()
   const place = (value) => 50 + ((value - price) / widest) * 50
   const span = (range, tone, delay) => {
     const [left, right] = [place(range.lower), place(range.upper)]
@@ -30,14 +32,13 @@ function RangeBar({ row, price, widest, focus }) {
         className={`absolute inset-y-0 ${tone}`}
         style={{ left: `${left}%`, width: `${right - left}%`, originX: (50 - left) / (right - left) }}
         initial={{ scaleX: 0 }}
-        whileInView={{ scaleX: 1 }}
-        viewport={{ once: true }}
+        animate={{ scaleX: seen ? 1 : 0 }}
         transition={{ duration: 0.9, ease: EASE, delay }}
       />
     )
   }
   return (
-    <div className="relative h-4" aria-hidden="true">
+    <div ref={track} className="relative h-4" aria-hidden="true">
       {span(row.range_90, focus === '50' ? 'bg-emerald-500/10' : focus === '90' ? 'bg-emerald-500/60' : 'bg-emerald-500/25', 0.1)}
       {span(row.range_50, focus === '90' ? 'bg-emerald-500/60' : focus === '50' ? 'bg-emerald-400' : 'bg-emerald-500/70', 0.3)}
       <div className="absolute -inset-y-1 left-1/2 w-0.5 -translate-x-1/2 bg-parchment" />
