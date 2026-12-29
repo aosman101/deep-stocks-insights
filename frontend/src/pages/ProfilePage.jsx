@@ -127,7 +127,7 @@ export default function ProfilePage() {
 
         <div>
           <label htmlFor="profile-name" className="flex items-center gap-2 text-xs text-gray-400 mb-1 font-medium">
-            <User className="w-3.5 h-3.5" /> Full Name
+            <User className="w-3.5 h-3.5" /> Full name
           </label>
           <input
             id="profile-name"
