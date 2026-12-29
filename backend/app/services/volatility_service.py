@@ -15,9 +15,11 @@ work on first start, and a weekly job refits them on fresh prices.
 from __future__ import annotations
 
 import asyncio
+import copy
 import json
 import logging
 import os
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Dict, Optional
@@ -389,12 +391,29 @@ def daily_volatility_forecast_pct(asset: str, df: pd.DataFrame) -> Optional[floa
     return value if np.isfinite(value) and value > 0 else None
 
 
+# The last forecast per asset with the prices and model behind it: {symbol: (made_at, inputs, forecast)}
+FORECAST_REUSE_SECONDS = 300   # not longer: a session can close without any price changing
+_forecasts: Dict[str, tuple] = {}
+
+
+def _forecast_once(asset: str, df: pd.DataFrame) -> dict:
+    """forecast(), worked out again only when the prices or the model have changed."""
+    if df.empty:
+        return forecast(asset, df)
+    inputs = (get_model()["fitted_at"], int(pd.util.hash_pandas_object(df).sum()))
+    hit = _forecasts.get(asset)
+    if not hit or hit[1] != inputs or time.monotonic() - hit[0] >= FORECAST_REUSE_SECONDS:
+        hit = (time.monotonic(), inputs, forecast(asset, df))
+        _forecasts[asset] = hit
+    return copy.deepcopy(hit[2])   # callers add to and trim what they get
+
+
 async def get_forecast(asset: str, include_events: bool = True) -> dict:
     """`include_events` adds an earnings warning for stocks (one cached Yahoo lookup)."""
     from app.services.market_service import get_historical_data
 
     df = await get_historical_data(asset, period="2y", interval="1d")
-    result = await asyncio.to_thread(forecast, asset, df)
+    result = await asyncio.to_thread(_forecast_once, asset, df)
     if include_events and result.get("status") == "ok":
         warning = await asyncio.to_thread(earnings_warning, result["asset"])
         if warning:

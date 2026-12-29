@@ -16,6 +16,25 @@ from tests.test_api import auth, client, history  # noqa: F401  (shared fixtures
 NEWS_NOW = datetime(2026, 12, 29, 12, tzinfo=timezone.utc)
 
 
+def test_forecast_is_reused_until_prices_change(monkeypatch):
+    calls = []
+    real = vol.forecast
+    monkeypatch.setattr(vol, "forecast", lambda asset, df: calls.append(asset) or real(asset, df))
+    monkeypatch.setattr(vol, "_forecasts", {})
+    prices = make_ohlcv(400, seed=5)
+    first = vol._forecast_once("AAPL", prices)
+    expected = len(first["history"])
+    first.pop("history")                       # what the ranking page does must not spoil the next answer
+    assert len(vol._forecast_once("AAPL", prices.copy())["history"]) == expected and len(calls) == 1
+    changed = prices.copy()
+    changed.iloc[-1, changed.columns.get_loc("close")] *= 1.01
+    vol._forecast_once("AAPL", changed)
+    assert len(calls) == 2
+    monkeypatch.setattr(vol, "FORECAST_REUSE_SECONDS", 0)
+    vol._forecast_once("AAPL", changed)
+    assert len(calls) == 3
+
+
 def test_ranges_hold_most_moves_and_follow_volatility():
     calm, wild = make_ohlcv(900, vol=0.01, seed=1), make_ohlcv(900, vol=0.04, seed=2)
     small, large = vol.forecast("AAPL", calm), vol.forecast("AAPL", wild)
