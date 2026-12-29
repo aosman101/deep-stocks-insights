@@ -1,11 +1,22 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { marketApi, macroApi } from '../services/api'
+import { motion } from 'motion/react'
+import { macroApi } from '../services/api'
+import { useQuotes } from '../hooks/useQuotes'
+import { SPRING } from '../lib/motion'
+import { followPointer } from '../lib/spotlight'
+import { formatChartPrice } from '../lib/chart'
+import AnimatedNumber from '../components/motion/AnimatedNumber'
+import Meter from '../components/motion/Meter'
+import PriceFlash from '../components/motion/PriceFlash'
+import { Reveal, Stagger, StaggerItem } from '../components/motion/Reveal'
+import SegmentedControl from '../components/ui/SegmentedControl'
+import { Skeleton, SkeletonCard } from '../components/ui/Skeleton'
+import Ticker from '../components/ui/Ticker'
 import { useAuth } from '../context/AuthContext'
 import FearGreedGauge from '../components/ui/FearGreedGauge'
 import MacroCard from '../components/ui/MacroCard'
 import SignalBadge from '../components/ui/SignalBadge'
-import LoadingSpinner from '../components/ui/LoadingSpinner'
 import NewsFeed from '../components/ui/NewsFeed'
 import {
   TrendingUp, TrendingDown, Activity, BarChart2,
@@ -14,89 +25,83 @@ import {
 
 const TOP_ASSETS = ['BTC', 'ETH', 'GOLD', 'TSLA', 'AAPL', 'MSFT', 'NVDA', 'AMZN']
 
-/* ── Editorial quote row ── */
-function QuoteRow({ symbol, quote, loading, index }) {
-  const navigate = useNavigate()
+const GRID = 'grid grid-cols-[2rem_1fr_auto_auto] items-center gap-3 px-5'
+const SORTS = [
+  { value: 'desk', label: 'My order' },
+  { value: 'up', label: 'Rising' },
+  { value: 'down', label: 'Falling' },
+]
 
-  if (!quote && loading) {
-    return (
-      <div className="grid grid-cols-[3rem_1fr_auto_auto] items-center gap-3 px-5 py-3 border-b border-surface-border animate-pulse">
-        <div className="font-mono text-[10px] text-parchment-faint">{String(index + 1).padStart(2, '0')}</div>
-        <div className="h-3 w-20 bg-surface-hover" />
-        <div className="h-3 w-16 bg-surface-hover" />
-        <div className="h-3 w-12 bg-surface-hover" />
-      </div>
-    )
-  }
+/* One asset in the movers list. The bar shows its move against the day's biggest move. */
+function QuoteRow({ symbol, quote, loading, index, biggest }) {
+  const navigate = useNavigate()
+  const number = <div className="font-mono text-[10px] text-parchment-faint">{String(index + 1).padStart(2, '0')}</div>
 
   if (!quote) {
     return (
-      <div className="grid grid-cols-[3rem_1fr_auto_auto] items-center gap-3 px-5 py-3 border-b border-surface-border text-parchment-faint">
-        <div className="font-mono text-[10px]">{String(index + 1).padStart(2, '0')}</div>
-        <div className="font-mono text-[13px] text-parchment">{symbol}</div>
-        <div className="col-span-2 text-right font-mono text-[11px]">— unavailable</div>
+      <div className={`${GRID} border-b border-surface-border py-3.5`}>
+        {number}
+        <div className="font-mono text-[13px] text-parchment-muted">{symbol}</div>
+        {loading
+          ? <><Skeleton className="h-3 w-16" /><Skeleton className="h-3 w-20" /></>
+          : <div className="col-span-2 text-right font-mono text-[11px] text-parchment-faint">unavailable</div>}
       </div>
     )
   }
 
-  const isUp = quote.change_24h_pct >= 0
+  const change = quote.change_24h_pct
+  const isUp = change >= 0
   return (
     <button
+      type="button"
       onClick={() => navigate('/graph-analysis?asset=' + symbol)}
-      className="group w-full grid grid-cols-[3rem_1fr_auto_auto] items-center gap-3 px-5 py-3.5 border-b border-surface-border hover:bg-surface-hover/50 transition-all text-left"
+      aria-label={`${symbol}: open chart`}
+      className={`group relative ${GRID} w-full border-b border-surface-border py-3.5 text-left transition-colors hover:bg-surface-hover/50`}
     >
-      <div className="font-mono text-[10px] text-parchment-faint group-hover:text-ember-500 transition-colors">
-        {String(index + 1).padStart(2, '0')}
-      </div>
-
-      <div className="flex items-center gap-3 min-w-0">
-        <div className={`h-1.5 w-1.5 rounded-full ${isUp ? 'bg-bull' : 'bg-bear'} animate-pulse`} />
-        <span className="font-mono text-[13px] tracking-wide text-parchment group-hover:text-ember-500 transition-colors">
-          {symbol}
-        </span>
-      </div>
-
-      <div className="text-right font-mono text-[13px] tabular-nums text-parchment">
-        ${quote.price?.toLocaleString('en-US', { maximumFractionDigits: 2 })}
-      </div>
-
-      <div className={`flex items-center gap-1.5 font-mono text-[11px] tabular-nums w-20 justify-end ${
-        isUp ? 'text-bull' : 'text-bear'
-      }`}>
-        {isUp ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
-        {isUp ? '+' : ''}{quote.change_24h_pct?.toFixed(2)}%
-      </div>
+      {number}
+      <span className="flex min-w-0 items-center gap-3">
+        <span className="font-mono text-[13px] tracking-wide text-parchment transition-all duration-200 group-hover:translate-x-1 group-hover:text-ember-400">{symbol}</span>
+        {change != null && (
+          <Meter
+            value={(Math.abs(change) / biggest) * 100}
+            className="hidden h-1 w-28 bg-surface-hover sm:block"
+            barClassName={isUp ? 'bg-bull' : 'bg-bear'}
+            delay={index * 0.05}
+          />
+        )}
+        <ArrowUpRight className="h-3.5 w-3.5 -translate-x-1 text-ember-400 opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100" aria-hidden="true" />
+      </span>
+      <PriceFlash value={quote.price} className="text-right font-mono text-[13px] tabular-nums text-parchment">
+        <AnimatedNumber value={quote.price} format={(value) => `$${formatChartPrice(value)}`} />
+      </PriceFlash>
+      <span className={`flex w-20 items-center justify-end gap-1.5 font-mono text-[11px] tabular-nums ${change == null ? 'text-parchment-faint' : isUp ? 'text-bull' : 'text-bear'}`}>
+        {change == null ? '—' : (
+          <>
+            {isUp ? <TrendingUp className="h-3 w-3" aria-hidden="true" /> : <TrendingDown className="h-3 w-3" aria-hidden="true" />}
+            <AnimatedNumber value={change} format={(value) => `${value >= 0 ? '+' : ''}${value.toFixed(2)}%`} />
+          </>
+        )}
+      </span>
     </button>
   )
 }
 
-/* ── Editorial nav tile ── */
-function DeskTile({ label, desc, icon: Icon, onClick, delay }) {
+/* A department tile: a glow follows the cursor and the icon lifts. */
+function DeskTile({ label, desc, icon: Icon, onClick }) {
   return (
     <button
+      type="button"
       onClick={onClick}
-      className="group relative text-left p-6 border border-surface-border bg-surface-card/40 hover:bg-surface-card/70 hover:border-ember-500/40 transition-all duration-300 corners animate-rise overflow-hidden"
-      style={{ animationDelay: `${delay}ms` }}
+      onPointerMove={followPointer}
+      className="group spotlight h-full w-full overflow-hidden border border-surface-border bg-surface-card/40 p-6 text-left transition-all duration-300 hover:-translate-y-1 hover:border-ember-500/50 hover:bg-surface-card/80 hover:shadow-card-hover"
     >
-      {/* Hover ember glow */}
-      <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"
-           style={{ background: 'radial-gradient(ellipse 80% 60% at 50% 100%, rgba(245,165,36,0.08), transparent 60%)' }} />
-
-      <div className="relative">
-        <div className="flex items-start justify-end mb-5">
-          <ArrowUpRight className="w-3.5 h-3.5 text-parchment-faint group-hover:text-ember-500 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
-        </div>
-
-        <Icon className="w-5 h-5 text-ember-500 mb-3" strokeWidth={1.5} />
-
-        <div
-          className="font-display text-xl text-parchment tracking-tight leading-tight mb-1.5"
-          style={{ fontVariationSettings: '"opsz" 144, "SOFT" 40' }}
-        >
-          {label}
-        </div>
-        <div className="text-[11px] text-parchment-muted leading-relaxed">{desc}</div>
-      </div>
+      <span className="absolute left-0 top-0 h-px w-full origin-left scale-x-0 bg-ember-500 transition-transform duration-500 ease-out group-hover:scale-x-100" />
+      <span className="mb-8 flex items-start justify-between">
+        <Icon className="h-5 w-5 text-ember-500 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-125" strokeWidth={1.5} />
+        <ArrowUpRight className="h-3.5 w-3.5 text-parchment-faint transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-ember-500" />
+      </span>
+      <span className="mb-1.5 block font-display text-xl leading-tight tracking-tight text-parchment">{label}</span>
+      <span className="block text-xs leading-relaxed text-parchment-muted">{desc}</span>
     </button>
   )
 }
@@ -105,24 +110,15 @@ export default function HomePage() {
   const { user } = useAuth()
   const navigate = useNavigate()
 
-  const [quotes, setQuotes] = useState({})
+  const { quotes, loading: quotesLoading, updatedAt } = useQuotes(TOP_ASSETS)
+  const [sort, setSort] = useState('desk')
   const [macro,  setMacro]  = useState(null)
   const [fng,    setFng]    = useState(null)
-  const [quotesLoading, setQuotesLoading] = useState(true)
   const [macroLoading,  setMacroLoading]  = useState(true)
   const [fngLoading,    setFngLoading]    = useState(true)
 
   useEffect(() => {
     let active = true
-
-    setQuotesLoading(true)
-    marketApi.getQuotes(TOP_ASSETS)
-      .then((response) => {
-        if (!active) return
-        setQuotes(Object.fromEntries((response.data ?? []).map(q => [q.asset, q])))
-      })
-      .catch(() => { if (active) setQuotes({}) })
-      .finally(() => { if (active) setQuotesLoading(false) })
 
     setMacroLoading(true)
     macroApi.getSummary()
@@ -138,6 +134,17 @@ export default function HomePage() {
 
     return () => { active = false }
   }, [])
+
+  const symbols = useMemo(() => {
+    if (sort === 'desk') return TOP_ASSETS
+    const change = (symbol) => quotes[symbol]?.change_24h_pct ?? null
+    const side = sort === 'up' ? -1 : 1
+    return [...TOP_ASSETS].sort((a, b) => {
+      if (change(a) == null || change(b) == null) return (change(a) == null) - (change(b) == null)
+      return (change(a) - change(b)) * side
+    })
+  }, [quotes, sort])
+  const biggest = Math.max(...TOP_ASSETS.map((symbol) => Math.abs(quotes[symbol]?.change_24h_pct ?? 0)), 0.01)
 
   const macroIndicators = macro ? Object.fromEntries(
     Object.entries(macro)
@@ -216,7 +223,7 @@ export default function HomePage() {
             { k: 'Latency',  v: '30s', sub: 'stream push' },
             { k: 'Coverage', v: '24/7', sub: 'global desks' },
           ].map(s => (
-            <div key={s.k} className="bg-surface-card/90 px-5 py-4">
+            <div key={s.k} className="group bg-surface-card/90 px-5 py-4 transition-colors duration-300 hover:bg-surface-hover">
               <div className="eyebrow">{s.k}</div>
               <div className="font-display text-2xl text-parchment mt-1 leading-none tabular-nums">{s.v}</div>
               <div className="font-mono text-[10px] text-parchment-faint uppercase tracking-wider mt-1.5">{s.sub}</div>
@@ -224,6 +231,8 @@ export default function HomePage() {
           ))}
         </div>
       </section>
+
+      <Ticker quotes={quotes} />
 
       {/* ── Main grid: Movers + Sentiment ── */}
       <section className="py-8 border-b border-surface-border">
@@ -234,31 +243,25 @@ export default function HomePage() {
           </div>
           <div className="hidden md:flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.22em] text-parchment-faint">
             <span className="h-1 w-1 rounded-full bg-bull animate-pulse" />
-            Streaming
+            {updatedAt ? `Updated ${updatedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}, then every minute` : 'Loading prices'}
           </div>
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-[1.6fr_1fr] gap-6">
 
           {/* Live movers — editorial leaderboard */}
           <div className="card p-0 corners">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-surface-border">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-surface-border">
               <div>
                 <div className="eyebrow mb-1">Live Feed</div>
                 <h3 className="font-display text-xl text-parchment tracking-tight" style={{ fontVariationSettings: '"opsz" 144, "SOFT" 50' }}>
                   Today's movers
                 </h3>
               </div>
-              <button
-                onClick={() => navigate('/graph-analysis')}
-                className="group flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-parchment-muted hover:text-ember-500 transition-colors"
-              >
-                See all charts
-                <ArrowUpRight className="w-3 h-3 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
-              </button>
+              <SegmentedControl size="sm" label="Sort the list" options={SORTS} value={sort} onChange={setSort} />
             </div>
 
             {/* Column headers */}
-            <div className="grid grid-cols-[3rem_1fr_auto_auto] items-center gap-3 px-5 py-2 border-b border-surface-border/60 bg-surface/40">
+            <div className={`${GRID} py-2 border-b border-surface-border/60 bg-surface/40`}>
               <div className="eyebrow">№</div>
               <div className="eyebrow">Symbol</div>
               <div className="eyebrow text-right">Last</div>
@@ -266,8 +269,10 @@ export default function HomePage() {
             </div>
 
             <div>
-              {TOP_ASSETS.map((sym, i) => (
-                <QuoteRow key={sym} symbol={sym} quote={quotes[sym]} loading={quotesLoading} index={i} />
+              {symbols.map((sym, i) => (
+                <motion.div key={sym} layout="position" transition={SPRING}>
+                  <QuoteRow symbol={sym} quote={quotes[sym]} loading={quotesLoading} index={i} biggest={biggest} />
+                </motion.div>
               ))}
             </div>
           </div>
@@ -276,9 +281,7 @@ export default function HomePage() {
           <div className="space-y-5">
             {/* Fear & Greed */}
             {fngLoading ? (
-              <div className="card flex items-center justify-center h-52 corners">
-                <LoadingSpinner />
-              </div>
+              <SkeletonCard lines={2} className="h-64"><Skeleton className="mx-auto h-24 w-48" /></SkeletonCard>
             ) : (
               <div className="corners">
                 <FearGreedGauge
@@ -304,16 +307,16 @@ export default function HomePage() {
                 <Globe className="w-3.5 h-3.5 text-ember-500" />
               </div>
               {macroLoading ? (
-                <LoadingSpinner size="sm" />
+                <div className="grid grid-cols-2 gap-2">{[0, 1, 2, 3, 4, 5].map((cell) => <Skeleton key={cell} className="h-12" />)}</div>
               ) : (
                 <div className="grid grid-cols-2 gap-px bg-surface-border">
                   {Object.entries(macroIndicators).slice(0, 6).map(([key, val]) => (
-                    <div key={key} className="bg-surface-card px-3 py-2.5">
+                    <div key={key} className="bg-surface-card px-3 py-2.5 transition-colors hover:bg-surface-hover">
                       <p className="font-mono text-[9px] uppercase tracking-[0.15em] text-parchment-faint capitalize">
                         {key.replace(/_/g, ' ')}
                       </p>
                       <p className="font-mono text-[15px] tabular-nums text-parchment mt-0.5">
-                        {typeof val === 'number' ? val.toFixed(2) : val ?? '—'}
+                        {typeof val === 'number' ? <AnimatedNumber value={val} from={0} format={(number) => number.toFixed(2)} /> : val ?? '—'}
                       </p>
                     </div>
                   ))}
@@ -336,15 +339,15 @@ export default function HomePage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <DeskTile label="Predict"     desc="How far a price could move over 1, 3 and 7 days, with likely price ranges." icon={TrendingUp} onClick={() => navigate('/predict')}       delay={100} />
-          <DeskTile label="Charts"      desc="Price action, indicators, overlays, and correlation views in one workspace."  icon={Activity}  onClick={() => navigate('/graph-analysis')} delay={180} />
-          <DeskTile label="Comparison"  desc="Check how often each model was right, against using no model at all."       icon={BarChart2}  onClick={() => navigate('/comparison')}     delay={260} />
-          <DeskTile label="AI Insights" desc="Scanner signals, sentiment, and ranked setups across the market."             icon={Zap}        onClick={() => navigate('/ai-insights')}    delay={340} />
-          <DeskTile label="Agent Desk"  desc="Track paper-trading sessions, equity curves, telemetry, and execution flow." icon={Bot}        onClick={() => navigate('/agent')}          delay={420} />
-          <DeskTile label="World"       desc="Geopolitical risk, world headlines by topic, and the markets to watch."       icon={Globe}      onClick={() => navigate('/world')}          delay={500} />
-          <DeskTile label="Online Income" desc="Shopify, dropshipping, YouTube and more, with sources and calculators."     icon={Briefcase}  onClick={() => navigate('/income')}         delay={580} />
-        </div>
+        <Stagger className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <StaggerItem><DeskTile label="Predict"     desc="How far a price could move over 1, 3 and 7 days, with likely price ranges." icon={TrendingUp} onClick={() => navigate('/predict')} /></StaggerItem>
+          <StaggerItem><DeskTile label="Charts"      desc="Price action, indicators, overlays, and correlation views in one workspace."  icon={Activity}  onClick={() => navigate('/graph-analysis')} /></StaggerItem>
+          <StaggerItem><DeskTile label="Comparison"  desc="Check how often each model was right, against using no model at all."       icon={BarChart2}  onClick={() => navigate('/comparison')} /></StaggerItem>
+          <StaggerItem><DeskTile label="AI Insights" desc="Scanner signals, sentiment, and ranked setups across the market."             icon={Zap}        onClick={() => navigate('/ai-insights')} /></StaggerItem>
+          <StaggerItem><DeskTile label="Agent Desk"  desc="Track paper-trading sessions, equity curves, telemetry, and execution flow." icon={Bot}        onClick={() => navigate('/agent')} /></StaggerItem>
+          <StaggerItem><DeskTile label="World"       desc="Geopolitical risk, world headlines by topic, and the markets to watch."       icon={Globe}      onClick={() => navigate('/world')} /></StaggerItem>
+          <StaggerItem><DeskTile label="Online Income" desc="Shopify, dropshipping, YouTube and more, with sources and calculators."     icon={Briefcase}  onClick={() => navigate('/income')} /></StaggerItem>
+        </Stagger>
       </section>
 
       {/* ── Macro indicator cards ── */}
@@ -360,7 +363,7 @@ export default function HomePage() {
               {macroIsLive ? 'Source · FRED' : 'Example values · add a FRED key for live data'}
             </div>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <Stagger className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             {[
               { id: 'fed_rate',     key: 'fed_funds_rate' },
               { id: 'cpi_yoy',      key: 'cpi_yoy' },
@@ -372,15 +375,12 @@ export default function HomePage() {
               const raw = macroIndicators[key] ?? macroIndicators[id]
               const val = typeof raw === 'object' && raw !== null ? raw.value : raw
               return (
-                <MacroCard
-                  key={id}
-                  seriesId={id}
-                  value={val != null ? Number(val) : null}
-                  impact={null}
-                />
+                <StaggerItem key={id}>
+                  <MacroCard seriesId={id} value={val != null ? Number(val) : null} />
+                </StaggerItem>
               )
             })}
-          </div>
+          </Stagger>
         </section>
       )}
 
@@ -393,7 +393,7 @@ export default function HomePage() {
               <h2 className="section-title mb-0">Macro AI insights</h2>
             </div>
           </div>
-          <div className="card">
+          <Reveal className="card">
             <div className="space-y-4">
               {macroInsights.map((insight, i) => (
                 <div key={i} className="flex items-start gap-4 pb-4 last:pb-0 border-b last:border-b-0 border-surface-border">
@@ -411,7 +411,7 @@ export default function HomePage() {
                 </div>
               ))}
             </div>
-          </div>
+          </Reveal>
         </section>
       )}
 
@@ -423,7 +423,7 @@ export default function HomePage() {
             <h2 className="section-title mb-0">From the market desk</h2>
           </div>
         </div>
-        <NewsFeed category="general" maxItems={6} />
+        <Reveal><NewsFeed category="general" maxItems={6} /></Reveal>
       </section>
 
       {/* ── Colophon ── */}

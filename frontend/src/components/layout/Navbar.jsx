@@ -1,10 +1,11 @@
-import { useState, useEffect } from 'react'
 import { useWebSocket } from '../../hooks/useWebSocket'
 import { Menu, Radio, Clock, Search } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { marketApi } from '../../services/api'
+import { useQuotes } from '../../hooks/useQuotes'
 import AnimatedNumber from '../motion/AnimatedNumber'
 import PriceFlash from '../motion/PriceFlash'
+
+const NAV_ASSETS = ['BTC', 'GOLD', 'TSLA', 'ETH']
 
 function PriceTicker({ asset, label, quote }) {
   const realtimeEnabled = asset === 'BTC' || asset === 'GOLD'
@@ -52,30 +53,7 @@ function PriceTicker({ asset, label, quote }) {
 }
 
 export default function Navbar({ onMenuToggle, onSearch }) {
-  const [lastRefresh, setLastRefresh] = useState(null)
-  const [quotes, setQuotes] = useState({})
-
-  useEffect(() => {
-    let active = true
-    const refresh = () => {
-      if (document.hidden) return   // no requests from tabs nobody is looking at
-      marketApi.getQuotes(['BTC', 'GOLD', 'TSLA', 'ETH'])
-        .then(r => {
-          if (!active || !r.data?.length) return
-          setQuotes(prev => ({ ...prev, ...Object.fromEntries(r.data.map(q => [q.asset, q])) }))
-          setLastRefresh(new Date())
-        })
-        .catch(() => {})
-    }
-    refresh()
-    const id = setInterval(refresh, 60_000)
-    document.addEventListener('visibilitychange', refresh)
-    return () => {
-      active = false
-      clearInterval(id)
-      document.removeEventListener('visibilitychange', refresh)
-    }
-  }, [])
+  const { quotes, updatedAt: lastRefresh } = useQuotes(NAV_ASSETS)
 
   const issueDate = new Date().toLocaleDateString('en-GB', {
     weekday: 'short', day: '2-digit', month: 'short', year: 'numeric',

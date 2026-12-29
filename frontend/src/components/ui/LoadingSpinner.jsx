@@ -1,10 +1,14 @@
+const SIZES = { sm: 'h-4', md: 'h-7', lg: 'h-10' }
+
+/** Three rising bars, like a small chart being drawn. */
 export default function LoadingSpinner({ size = 'md', className = '' }) {
-  const sizes = { sm: 'w-4 h-4', md: 'w-8 h-8', lg: 'w-12 h-12' }
   return (
-    <div className={`flex items-center justify-center ${className}`}>
-      <div
-        className={`${sizes[size]} border-2 border-surface-border border-t-accent-blue rounded-full animate-spin`}
-      />
+    <div className={`flex items-center justify-center ${className}`} role="status" aria-label="Loading">
+      <div className={`flex items-end gap-1 ${SIZES[size]}`}>
+        {[0, 1, 2, 3].map((bar) => (
+          <span key={bar} className="loader-bar h-full w-1 bg-ember-500" style={{ animationDelay: `${bar * 130}ms` }} />
+        ))}
+      </div>
     </div>
   )
 }

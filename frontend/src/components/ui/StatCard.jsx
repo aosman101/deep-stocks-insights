@@ -1,20 +1,17 @@
 export default function StatCard({ title, value, sub, trend, icon: Icon, accent = false }) {
   const isUp = trend === 'up'
   const isDown = trend === 'down'
-
   return (
-    <div className={`card flex flex-col gap-3 ${accent ? 'border-accent-blue/40' : ''}`}>
+    <div className={`card-hover flex h-full flex-col justify-between gap-3 ${accent ? '!border-ember-500/40' : ''}`}>
       <div className="flex items-center justify-between">
-        <span className="text-xs text-gray-400 font-medium uppercase tracking-wider">{title}</span>
-        {Icon && <Icon className="w-4 h-4 text-gray-500" />}
+        <span className="eyebrow">{title}</span>
+        {Icon && <Icon className="h-4 w-4 text-parchment-faint" aria-hidden="true" />}
       </div>
       <div>
-        <p className="text-2xl font-bold text-white leading-none">{value ?? '—'}</p>
+        <div className="font-display text-2xl leading-none text-parchment">{value ?? '—'}</div>
         {sub && (
-          <p className={`text-sm mt-1 font-medium ${
-            isUp ? 'stat-up' : isDown ? 'stat-down' : 'text-gray-400'
-          }`}>
-            {isUp ? '▲' : isDown ? '▼' : ''} {sub}
+          <p className={`mt-1.5 text-sm ${isUp ? 'stat-up' : isDown ? 'stat-down' : 'text-parchment-muted'}`}>
+            {isUp ? '▲ ' : isDown ? '▼ ' : ''}{sub}
           </p>
         )}
       </div>

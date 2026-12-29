@@ -5,7 +5,7 @@
 import { useState } from 'react'
 
 function explain(value) {
-  if (value == null) return 'not enough data to compare them'
+  if (value == null) return 'there is not enough data to compare them'
   const size = Math.abs(value)
   if (size < 0.2) return 'they move almost independently'
   const strength = size > 0.7 ? 'strongly' : size > 0.4 ? 'moderately' : 'weakly'
@@ -36,7 +36,7 @@ export default function CorrelationHeatmap({ matrix }) {
             <span className="font-mono text-parchment">{labels[at[0]]}</span> and{' '}
             <span className="font-mono text-parchment">{labels[at[1]]}</span>: {explain(values[at[0]][at[1]])}.
           </>
-        ) : 'Point at a square to compare two assets.'}
+        ) : 'Point at a square to compare two measures.'}
       </p>
       <div className="overflow-x-auto">
         <table className="w-full border-separate border-spacing-0.5 text-xs" onMouseLeave={() => setAt(null)}>

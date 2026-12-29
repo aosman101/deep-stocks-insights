@@ -151,6 +151,8 @@
     animation: skeleton 1.5s ease-in-out infinite;
   }
 
+  .loader-bar { transform-origin: bottom; animation: loader-bar 0.9s ease-in-out infinite alternate; }
+
   /* Small panel inside a card */
   .panel { @apply border border-surface-border bg-surface-deep/40 transition-colors duration-200; }
   .panel-hover { @apply panel hover:border-surface-ring hover:bg-surface-hover/50; }
@@ -399,6 +401,7 @@
 .text-accent-green { color: var(--bull) !important; }
 .text-accent-red { color: var(--bear) !important; }
 
+@keyframes loader-bar { from { transform: scaleY(0.25); opacity: 0.45; } to { transform: scaleY(1); opacity: 1; } }
 @keyframes ambient { from { opacity: 0.65; } to { opacity: 1; } }
 @keyframes skeleton { from { background-position: 180% 0; } to { background-position: -40% 0; } }
 

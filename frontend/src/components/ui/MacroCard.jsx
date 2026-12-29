@@ -1,54 +1,31 @@
-import { TrendingUp, TrendingDown, Minus } from 'lucide-react'
+import { followPointer } from '../../lib/spotlight'
+import AnimatedNumber from '../motion/AnimatedNumber'
 
 const SERIES_META = {
-  fed_rate:        { label: 'Fed Rate',       unit: '%',  desc: 'Federal Funds Rate' },
-  cpi_yoy:         { label: 'CPI (YoY)',      unit: '%',  desc: 'Consumer Price Index' },
-  treasury_10y:    { label: '10Y Treasury',   unit: '%',  desc: '10-Year Yield' },
-  dxy:             { label: 'DXY',            unit: '',   desc: 'US Dollar Index' },
-  gdp_growth:      { label: 'GDP Growth',     unit: '%',  desc: 'Quarterly GDP Growth' },
-  unemployment:    { label: 'Unemployment',   unit: '%',  desc: 'Unemployment Rate' },
-  vix:             { label: 'VIX',            unit: '',   desc: 'Volatility Index' },
+  fed_rate:     { label: 'Fed Rate',     unit: '%', desc: 'Federal Funds Rate', about: 'What banks pay to borrow overnight. Higher rates usually weigh on shares and crypto.' },
+  cpi_yoy:      { label: 'CPI (YoY)',    unit: '%', desc: 'Consumer Price Index', about: 'How much prices rose in a year. High inflation makes rate cuts less likely.' },
+  treasury_10y: { label: '10Y Treasury', unit: '%', desc: '10-Year Yield', about: 'What the US pays to borrow for ten years. Rising yields can pressure growth shares.' },
+  dxy:          { label: 'DXY',          unit: '',  desc: 'US Dollar Index', about: 'The dollar against other currencies. A strong dollar often weighs on gold and crypto.' },
+  gdp_growth:   { label: 'GDP Growth',   unit: '%', desc: 'Quarterly GDP Growth', about: 'How fast the US economy is growing.' },
+  unemployment: { label: 'Unemployment', unit: '%', desc: 'Unemployment Rate', about: 'The share of people looking for work. A quick rise can signal a slowdown.' },
+  vix:          { label: 'VIX',          unit: '',  desc: 'Volatility Index', about: 'How much movement traders expect in US shares. Above 30 is usually a nervous market.' },
 }
 
-export default function MacroCard({ seriesId, value, prev, impact }) {
-  const meta = SERIES_META[seriesId] ?? { label: seriesId, unit: '', desc: '' }
-  const change = value != null && prev != null ? value - prev : null
-  const isUp   = change > 0
-  const isDown = change < 0
-
+/** One economic figure. Pointing at it, or focusing it, explains what it means. */
+export default function MacroCard({ seriesId, value }) {
+  const meta = SERIES_META[seriesId] ?? { label: seriesId, unit: '', desc: '', about: '' }
   return (
-    <div className="card flex flex-col gap-2 hover:border-ember-500/40 transition-colors">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="eyebrow">{meta.label}</p>
-          <p className="text-[11px] text-parchment-muted truncate">{meta.desc}</p>
-        </div>
-        {impact && (
-          <span className={`text-[10px] font-mono uppercase tracking-[0.12em] px-1.5 py-0.5 border ${
-            impact === 'bullish'  ? 'bg-bull/10 text-bull border-bull/30' :
-            impact === 'bearish'  ? 'bg-bear/10 text-bear border-bear/30' :
-            'bg-surface-hover text-parchment-muted border-surface-border'
-          }`}>
-            {impact}
-          </span>
-        )}
-      </div>
-
-      <div className="flex items-end gap-2 mt-1">
-        <span className="font-display text-2xl text-parchment tabular-nums leading-none">
-          {value != null ? `${value.toFixed(2)}${meta.unit}` : '—'}
-        </span>
-        {change != null && (
-          <span className={`flex items-center gap-0.5 text-xs font-mono tabular-nums mb-0.5 ${
-            isUp ? 'text-bear' : isDown ? 'text-bull' : 'text-parchment-muted'
-          }`}>
-            {isUp ? <TrendingUp className="w-3 h-3" /> :
-             isDown ? <TrendingDown className="w-3 h-3" /> :
-             <Minus className="w-3 h-3" />}
-            {Math.abs(change).toFixed(2)}{meta.unit}
-          </span>
-        )}
-      </div>
+    <div tabIndex={0} onPointerMove={followPointer} className="card-hover spotlight group h-full min-h-[9rem] overflow-hidden">
+      <p className="eyebrow">{meta.label}</p>
+      <p className="truncate text-[11px] text-parchment-muted">{meta.desc}</p>
+      <p className="mt-3 font-display text-3xl leading-none text-parchment tabular-nums transition-transform duration-300 group-hover:-translate-y-0.5">
+        <AnimatedNumber value={value} from={0} format={(number) => `${number.toFixed(2)}${meta.unit}`} />
+      </p>
+      <p
+        className="!absolute inset-x-0 bottom-0 translate-y-full border-t border-ember-500/40 bg-surface-card px-4 py-3 text-[11px] leading-snug text-parchment-dim transition-transform duration-300 ease-out group-hover:translate-y-0 group-focus-visible:translate-y-0"
+      >
+        {meta.about}
+      </p>
     </div>
   )
 }
