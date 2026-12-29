@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
 import { agentApi, marketApi } from '../services/api'
 import { useToast } from '../context/ToastContext'
 import {
@@ -6,35 +7,34 @@ import {
   Bot,
   Brain,
   ChevronRight,
-  ClipboardList,
   DollarSign,
   Pause,
   Play,
   Plus,
   RefreshCw,
-  ShieldAlert,
   Square,
   Trash2,
   TrendingDown,
   TrendingUp,
-  X,
 } from 'lucide-react'
-import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts'
-import LoadingSpinner from '../components/ui/LoadingSpinner'
+import DecisionJournal from '../components/agent/DecisionJournal'
+import EquityCurve from '../components/agent/EquityCurve'
+import ConfirmDialog from '../components/ui/ConfirmDialog'
+import Modal from '../components/ui/Modal'
+import PageHeader from '../components/ui/PageHeader'
+import SegmentedControl from '../components/ui/SegmentedControl'
+import SliderField from '../components/ui/SliderField'
+import { PageSkeleton } from '../components/ui/Skeleton'
+import AnimatedNumber from '../components/motion/AnimatedNumber'
+import { Reveal, Stagger, StaggerItem } from '../components/motion/Reveal'
+import { formatDate, formatMoney, formatPercent } from '../lib/agentFormat'
+import { SPRING } from '../lib/motion'
 
 const DEFAULT_FORM = {
   name: '',
   assets: 'BTC,GOLD',
   initial_capital: 10000,
-  risk_per_trade: 0.02,
+  risk_pct: 2,   // sent to the server as a fraction
   max_open_trades: 5,
   notes: '',
 }
@@ -43,49 +43,6 @@ const STATUS_STYLES = {
   running: 'bg-green-400/10 text-green-400 border border-green-400/20',
   paused: 'bg-yellow-400/10 text-yellow-400 border border-yellow-400/20',
   stopped: 'bg-red-400/10 text-red-400 border border-red-400/20',
-}
-
-const DECISION_ACTION_STYLES = {
-  open: 'border border-green-400/20 bg-green-400/10 text-green-400',
-  hold: 'border border-blue-400/20 bg-blue-400/10 text-blue-400',
-  skip: 'border border-slate-500/20 bg-slate-500/10 text-slate-300',
-}
-
-function formatMoney(value) {
-  if (typeof value !== 'number' || Number.isNaN(value)) return '—'
-  return value.toLocaleString('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: value >= 1000 ? 0 : 2,
-  })
-}
-
-function formatPercent(value, digits = 1) {
-  if (typeof value !== 'number' || Number.isNaN(value)) return '—'
-  return `${value.toFixed(digits)}%`
-}
-
-function formatConfidence(value, digits = 0) {
-  if (typeof value !== 'number' || Number.isNaN(value)) return '—'
-  const pct = value <= 1 ? value * 100 : value
-  return `${pct.toFixed(digits)}%`
-}
-
-function formatMultiplier(value) {
-  if (typeof value !== 'number' || Number.isNaN(value)) return '1.00x'
-  return `${value.toFixed(2)}x`
-}
-
-function formatDate(value) {
-  if (!value) return '—'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '—'
-  return date.toLocaleString([], {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
 }
 
 function normalizeAssets(rawAssets) {
@@ -99,6 +56,12 @@ function normalizeAssets(rawAssets) {
 function SessionStatusPill({ status }) {
   return (
     <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${STATUS_STYLES[status] ?? STATUS_STYLES.paused}`}>
+      {status === 'running' && (
+        <span className="relative mr-1.5 flex h-1.5 w-1.5" aria-hidden="true">
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75" />
+          <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-green-400" />
+        </span>
+      )}
       {status}
     </span>
   )
@@ -106,8 +69,8 @@ function SessionStatusPill({ status }) {
 
 function TradeStatusPill({ status }) {
   const className = status === 'open'
-    ? 'border border-blue-400/20 bg-blue-400/10 text-blue-400'
-    : 'border border-slate-500/20 bg-slate-500/10 text-slate-300'
+    ? 'border border-ember-400/20 bg-ember-400/10 text-ember-400'
+    : 'border border-surface-ring bg-surface-hover text-parchment-dim'
 
   return (
     <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${className}`}>
@@ -116,33 +79,23 @@ function TradeStatusPill({ status }) {
   )
 }
 
-function DecisionActionPill({ action }) {
-  const className = DECISION_ACTION_STYLES[action] ?? DECISION_ACTION_STYLES.skip
-
+function MetricCard({ label, value, format, subtext, icon: Icon, tone = 'text-parchment' }) {
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${className}`}>
-      {action}
-    </span>
-  )
-}
-
-function MetricCard({ label, value, subtext, icon: Icon, tone = 'text-accent-blue' }) {
-  return (
-    <div className="card p-4">
+    <StaggerItem className="panel-hover p-4">
       <div className="mb-3 flex items-center justify-between">
         <span className="text-xs font-medium uppercase tracking-wider text-gray-500">{label}</span>
         {Icon ? <Icon className={`h-4 w-4 ${tone}`} /> : null}
       </div>
-      <div className={`text-2xl font-semibold ${tone}`}>{value}</div>
+      <div className={`font-display text-3xl font-light ${tone}`}><AnimatedNumber value={value} from={0} format={format} /></div>
       <div className="mt-1 text-xs text-gray-500">{subtext}</div>
-    </div>
+    </StaggerItem>
   )
 }
 
 function EmptyState({ title, body, actionLabel, onAction }) {
   return (
     <div className="card flex min-h-[280px] flex-col items-center justify-center text-center">
-      <Bot className="mb-4 h-12 w-12 text-gray-600" />
+      <Bot className="float mb-4 h-12 w-12 text-ember-500" strokeWidth={1.2} />
       <h2 className="text-lg font-semibold text-white">{title}</h2>
       <p className="mt-2 max-w-md text-sm text-gray-400">{body}</p>
       {actionLabel ? (
@@ -166,15 +119,17 @@ function CreateSessionModal({ open, onClose, onCreate }) {
     }
   }, [open])
 
-  if (!open) return null
-
   const handleSubmit = async (event) => {
     event.preventDefault()
     setSubmitting(true)
 
+    const { risk_pct: riskPct, ...rest } = form
     const created = await onCreate({
-      ...form,
+      ...rest,
       assets: normalizeAssets(form.assets),
+      initial_capital: Number(form.initial_capital),
+      risk_per_trade: Number(riskPct) / 100,
+      max_open_trades: Number(form.max_open_trades),
     })
 
     setSubmitting(false)
@@ -182,28 +137,16 @@ function CreateSessionModal({ open, onClose, onCreate }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-      <div className="w-full max-w-lg rounded-3xl border border-surface-border bg-surface-card p-6 shadow-2xl">
-        <div className="mb-6 flex items-start justify-between gap-4">
-          <div>
-            <h2 className="text-xl font-semibold text-white">Create Agent Session</h2>
-            <p className="mt-1 text-sm text-gray-400">
-              Spin up a paper-trading session with a controlled risk budget and tracked equity curve.
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-surface-hover hover:text-white"
-            aria-label="Close modal"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
+    <Modal
+      open={open} onClose={onClose} title="Create Agent Session"
+      description="Set up a paper-trading session with a fixed risk budget. No real money is used."
+    >
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="label">Session Name</label>
+            <label className="label" htmlFor="session-name">Session Name</label>
             <input
+              id="session-name"
+              data-autofocus
               className="input mt-1"
               value={form.name}
               onChange={(event) => setForm(current => ({ ...current, name: event.target.value }))}
@@ -213,8 +156,9 @@ function CreateSessionModal({ open, onClose, onCreate }) {
           </div>
 
           <div>
-            <label className="label">Assets</label>
+            <label className="label" htmlFor="session-assets">Assets</label>
             <input
+              id="session-assets"
               className="input mt-1"
               value={form.assets}
               onChange={(event) => setForm(current => ({ ...current, assets: event.target.value }))}
@@ -224,52 +168,23 @@ function CreateSessionModal({ open, onClose, onCreate }) {
             <p className="mt-1 text-xs text-gray-500">Comma-separated symbols, for example `BTC,GOLD,TSLA`.</p>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="label">Initial Capital</label>
-              <input
-                type="number"
-                min="100"
-                step="100"
-                className="input mt-1"
-                value={form.initial_capital}
-                onChange={(event) => setForm(current => ({ ...current, initial_capital: Number(event.target.value) }))}
-                required
-              />
-            </div>
-
-            <div>
-              <label className="label">Risk Per Trade</label>
-              <input
-                type="number"
-                min="0.5"
-                max="10"
-                step="0.1"
-                className="input mt-1"
-                value={form.risk_per_trade * 100}
-                onChange={(event) => setForm(current => ({ ...current, risk_per_trade: Number(event.target.value) / 100 }))}
-                required
-              />
-              <p className="mt-1 text-xs text-gray-500">Expressed as a percent of current capital.</p>
-            </div>
-          </div>
+          <SliderField
+            label="Starting paper money" prefix="$" min={100} max={100000} step={100} value={form.initial_capital}
+            onChange={(value) => setForm(current => ({ ...current, initial_capital: value }))}
+          />
+          <SliderField
+            label="Risk per trade, as a share of the money" suffix="%" min={0.5} max={10} step={0.1} inputMax={10} value={form.risk_pct}
+            onChange={(value) => setForm(current => ({ ...current, risk_pct: value }))}
+          />
+          <SliderField
+            label="Most trades open at once" min={1} max={20} step={1} inputMax={20} value={form.max_open_trades}
+            onChange={(value) => setForm(current => ({ ...current, max_open_trades: value }))}
+          />
 
           <div>
-            <label className="label">Max Open Trades</label>
-            <input
-              type="number"
-              min="1"
-              max="20"
-              className="input mt-1"
-              value={form.max_open_trades}
-              onChange={(event) => setForm(current => ({ ...current, max_open_trades: Number(event.target.value) }))}
-              required
-            />
-          </div>
-
-          <div>
-            <label className="label">Notes</label>
+            <label className="label" htmlFor="session-notes">Notes</label>
             <textarea
+              id="session-notes"
               rows={3}
               className="input mt-1 resize-none"
               value={form.notes}
@@ -288,8 +203,7 @@ function CreateSessionModal({ open, onClose, onCreate }) {
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }
 
@@ -322,7 +236,7 @@ function TradesTable({ trades, closingTradeId, onCloseTrade }) {
               'text-gray-400'
 
             return (
-              <tr key={trade.id} className="border-b border-surface-border/60 text-gray-300">
+              <tr key={trade.id} className="animate-fade-in border-b border-surface-border/60 text-gray-300 transition-colors hover:bg-surface-hover/50">
                 <td className="px-2 py-3 font-medium text-white">{trade.asset}</td>
                 <td className="px-2 py-3">
                   <span className={trade.side === 'buy' ? 'text-green-400' : 'text-red-400'}>
@@ -362,83 +276,6 @@ function TradesTable({ trades, closingTradeId, onCloseTrade }) {
   )
 }
 
-function DecisionJournal({ decisions }) {
-  if (!decisions.length) {
-    return (
-      <div className="flex min-h-[220px] flex-col items-center justify-center rounded-2xl border border-dashed border-surface-border text-center">
-        <ClipboardList className="mb-3 h-9 w-9 text-gray-600" />
-        <p className="text-sm text-gray-500">Run a cycle to record the first agent decision.</p>
-      </div>
-    )
-  }
-
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[980px] text-sm">
-        <thead>
-          <tr className="border-b border-surface-border text-left text-xs uppercase tracking-wider text-gray-500">
-            <th className="px-2 py-3">Time</th>
-            <th className="px-2 py-3">Asset</th>
-            <th className="px-2 py-3">Action</th>
-            <th className="px-2 py-3">Rating</th>
-            <th className="px-2 py-3 text-right">Signal</th>
-            <th className="px-2 py-3 text-right">Memory</th>
-            <th className="px-2 py-3 text-right">Outcome</th>
-            <th className="px-2 py-3">Rationale</th>
-          </tr>
-        </thead>
-        <tbody>
-          {decisions.map((decision) => {
-            const outcomeClass =
-              decision.outcome_return > 0 ? 'text-green-400' :
-              decision.outcome_return < 0 ? 'text-red-400' :
-              'text-gray-400'
-            const flags = Array.isArray(decision.risk_flags) ? decision.risk_flags : []
-
-            return (
-              <tr key={decision.id} className="border-b border-surface-border/60 align-top text-gray-300">
-                <td className="px-2 py-3 text-xs text-gray-500">{formatDate(decision.created_at)}</td>
-                <td className="px-2 py-3 font-medium text-white">{decision.asset}</td>
-                <td className="px-2 py-3"><DecisionActionPill action={decision.action} /></td>
-                <td className="px-2 py-3">
-                  <div className="font-medium text-white">{decision.rating || 'Hold'}</div>
-                  <div className="mt-1 text-xs text-gray-500">{decision.market_regime || 'no regime'}</div>
-                </td>
-                <td className="px-2 py-3 text-right">
-                  <div className="font-medium text-white">{formatConfidence(decision.adjusted_confidence ?? decision.signal_strength, 0)}</div>
-                  <div className="mt-1 text-xs text-gray-500">{decision.signal || 'HOLD'}</div>
-                </td>
-                <td className="px-2 py-3 text-right">
-                  <div className={decision.memory_multiplier < 1 ? 'font-medium text-yellow-400' : 'font-medium text-gray-200'}>
-                    {formatMultiplier(decision.memory_multiplier)}
-                  </div>
-                  <div className="mt-1 text-xs text-gray-500">{decision.status}</div>
-                </td>
-                <td className={`px-2 py-3 text-right font-medium ${outcomeClass}`}>
-                  {decision.outcome_return == null ? '—' : formatPercent(decision.outcome_return * 100, 1)}
-                </td>
-                <td className="px-2 py-3">
-                  <p className="max-w-md text-gray-300">{decision.reflection || decision.rationale || 'No rationale recorded.'}</p>
-                  {flags.length ? (
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {flags.slice(0, 3).map((flag) => (
-                        <span key={flag} className="inline-flex items-center gap-1 rounded-full border border-yellow-400/20 bg-yellow-400/10 px-2 py-0.5 text-xs text-yellow-300">
-                          <ShieldAlert className="h-3 w-3" />
-                          {flag}
-                        </span>
-                      ))}
-                    </div>
-                  ) : null}
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-    </div>
-  )
-}
-
 function SessionDetail({ sessionId, onBack, onSessionsChanged }) {
   const [session, setSession] = useState(null)
   const [stats, setStats] = useState(null)
@@ -451,7 +288,8 @@ function SessionDetail({ sessionId, onBack, onSessionsChanged }) {
   const [runningCycle, setRunningCycle] = useState(false)
   const [actionName, setActionName] = useState('')
   const [closingTradeId, setClosingTradeId] = useState(null)
-  const { addToast } = useToast()
+  const [confirming, setConfirming] = useState(null)
+  const addToast = useToast()
 
   const loadSession = useCallback(async (showSpinner = false) => {
     if (showSpinner) setLoading(true)
@@ -485,9 +323,12 @@ function SessionDetail({ sessionId, onBack, onSessionsChanged }) {
     }
   }, [addToast, sessionId, tradeFilter])
 
+  // Only the first load replaces the page with a placeholder; changing the trade filter does not.
+  const loadedId = useRef(null)
   useEffect(() => {
-    loadSession(true)
-  }, [loadSession])
+    loadSession(loadedId.current !== sessionId)
+    loadedId.current = sessionId
+  }, [loadSession, sessionId])
 
   const syncParentSessions = async () => {
     if (onSessionsChanged) await onSessionsChanged()
@@ -525,12 +366,15 @@ function SessionDetail({ sessionId, onBack, onSessionsChanged }) {
     }
   }
 
+  const askToDelete = () => setConfirming({
+    title: `Delete “${session.name}”?`,
+    body: 'This removes the paper-trading session and its open positions. It cannot be undone.',
+    action: 'Delete session',
+    onConfirm: handleDeleteSession,
+  })
+
   const handleDeleteSession = async () => {
     if (!session) return
-    if (!window.confirm(`Delete "${session.name}"? This removes the paper-trading session and its open positions.`)) {
-      return
-    }
-
     setActionName('delete')
     try {
       await agentApi.deleteSession(session.id)
@@ -563,9 +407,7 @@ function SessionDetail({ sessionId, onBack, onSessionsChanged }) {
 
   if (loading) {
     return (
-      <div className="flex justify-center py-20">
-        <LoadingSpinner size="lg" />
-      </div>
+      <PageSkeleton />
     )
   }
 
@@ -585,14 +427,14 @@ function SessionDetail({ sessionId, onBack, onSessionsChanged }) {
   return (
     <div className="space-y-6">
       <div className="card overflow-hidden p-0">
-        <div className="border-b border-surface-border bg-gradient-to-r from-surface-card via-surface-hover to-surface-card px-5 py-5">
+        <div className="border-b border-surface-border px-5 py-5">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
             <div>
-              <button onClick={onBack} className="btn-ghost mb-4 px-0 py-0 text-sm">
+              <button onClick={onBack} className="mb-4 block text-sm text-parchment-muted transition-colors hover:text-ember-400">
                 ← Back to sessions
               </button>
               <div className="flex flex-wrap items-center gap-3">
-                <h1 className="text-2xl font-semibold text-white">{session.name}</h1>
+                <h1 className="headline text-4xl leading-none">{session.name}</h1>
                 <SessionStatusPill status={session.status} />
               </div>
               <p className="mt-2 max-w-2xl text-sm text-gray-400">
@@ -623,7 +465,7 @@ function SessionDetail({ sessionId, onBack, onSessionsChanged }) {
                   Stop
                 </button>
               ) : null}
-              <button onClick={handleDeleteSession} disabled={actionName === 'delete'} className="btn-danger">
+              <button onClick={askToDelete} disabled={actionName === 'delete'} className="btn-danger">
                 {actionName === 'delete' ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                 Delete
               </button>
@@ -632,35 +474,36 @@ function SessionDetail({ sessionId, onBack, onSessionsChanged }) {
         </div>
 
         <div className="grid gap-4 px-5 py-5 lg:grid-cols-[1.7fr,1fr]">
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <Stagger className="grid gap-4 sm:grid-cols-2">
             <MetricCard
               label="Current Capital"
-              value={formatMoney(stats?.current_capital)}
+              value={stats?.current_capital} format={formatMoney}
               subtext={`Started with ${formatMoney(session.initial_capital)}`}
               icon={DollarSign}
             />
             <MetricCard
               label="Total P&L"
-              value={formatMoney(stats?.total_pnl)}
+              value={stats?.total_pnl} format={formatMoney}
               subtext={`${stats?.total_trades ?? 0} closed trades recorded`}
               icon={stats?.total_pnl >= 0 ? TrendingUp : TrendingDown}
               tone={sessionTone}
             />
             <MetricCard
               label="Win Rate"
-              value={formatPercent(stats?.win_rate, 1)}
+              value={stats?.win_rate} format={(value) => formatPercent(value)}
               subtext={`${stats?.winners ?? 0} winners / ${stats?.losers ?? 0} losers`}
               icon={BarChart3}
             />
             <MetricCard
               label="Open Trades"
-              value={stats?.open_trades ?? '—'}
+              value={stats?.open_trades}
               subtext={`Max open limit: ${session.max_open_trades}`}
               icon={Bot}
             />
-          </div>
+          </Stagger>
 
-          <div className="rounded-2xl border border-surface-border bg-surface px-4 py-4">
+          <div className="relative overflow-hidden border border-surface-border bg-surface-deep/40 px-4 py-4">
+            {runningCycle && <span className="scan-line" aria-hidden="true" />}
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <p className="text-xs font-medium uppercase tracking-wider text-gray-500">Cycle Controls</p>
@@ -677,7 +520,7 @@ function SessionDetail({ sessionId, onBack, onSessionsChanged }) {
               className="btn-primary mt-4 w-full"
             >
               {runningCycle ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-              {session.status === 'running' ? 'Run Cycle Now' : 'Resume Session to Run'}
+              {runningCycle ? 'Reading the markets…' : session.status === 'running' ? 'Run Cycle Now' : 'Resume Session to Run'}
             </button>
             <div className="mt-4 grid grid-cols-2 gap-3 text-xs text-gray-500">
               <div className="rounded-xl bg-surface-hover px-3 py-2">
@@ -705,19 +548,7 @@ function SessionDetail({ sessionId, onBack, onSessionsChanged }) {
           </div>
 
           {equity.length > 1 ? (
-            <ResponsiveContainer width="100%" height={260}>
-              <LineChart data={equity}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#2a3347" />
-                <XAxis dataKey="timestampLabel" tick={{ fill: '#94a3b8', fontSize: 11 }} minTickGap={24} />
-                <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} tickFormatter={(value) => `$${Math.round(value).toLocaleString()}`} />
-                <Tooltip
-                  formatter={(value) => formatMoney(Number(value))}
-                  labelFormatter={(label) => label}
-                  contentStyle={{ background: '#161b27', border: '1px solid #2a3347', borderRadius: 12 }}
-                />
-                <Line type="monotone" dataKey="total_value" stroke="#3b82f6" strokeWidth={2.5} dot={false} />
-              </LineChart>
-            </ResponsiveContainer>
+            <EquityCurve points={equity} start={session.initial_capital} />
           ) : (
             <div className="flex h-[260px] items-center justify-center rounded-2xl border border-dashed border-surface-border text-sm text-gray-500">
               Run at least one cycle to start drawing the equity curve.
@@ -752,7 +583,7 @@ function SessionDetail({ sessionId, onBack, onSessionsChanged }) {
         </div>
       </div>
 
-      <div className="card">
+      <Reveal className="card">
         <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div>
             <div className="flex items-center gap-2">
@@ -766,7 +597,7 @@ function SessionDetail({ sessionId, onBack, onSessionsChanged }) {
           </div>
         </div>
         <DecisionJournal decisions={decisions} />
-      </div>
+      </Reveal>
 
       <div className="card">
         <div className="mb-4 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
@@ -774,21 +605,15 @@ function SessionDetail({ sessionId, onBack, onSessionsChanged }) {
             <h2 className="text-lg font-semibold text-white">Trade History</h2>
             <p className="text-sm text-gray-500">Review open positions and closed outcomes for this agent.</p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {['all', 'open', 'closed'].map((filter) => (
-              <button
-                key={filter}
-                onClick={() => setTradeFilter(filter)}
-                className={tradeFilter === filter ? 'btn-primary px-3 py-2 text-xs uppercase' : 'btn-ghost px-3 py-2 text-xs uppercase'}
-              >
-                {filter}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            size="sm" label="Show trades" value={tradeFilter} onChange={setTradeFilter}
+            options={[{ value: 'all', label: 'All' }, { value: 'open', label: 'Open' }, { value: 'closed', label: 'Closed' }]}
+          />
         </div>
 
         <TradesTable trades={trades} closingTradeId={closingTradeId} onCloseTrade={handleCloseTrade} />
       </div>
+      <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
     </div>
   )
 }
@@ -876,7 +701,8 @@ export default function AgentPage() {
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [selectedSessionId, setSelectedSessionId] = useState(null)
   const [actionId, setActionId] = useState('')
-  const { addToast } = useToast()
+  const [confirming, setConfirming] = useState(null)
+  const addToast = useToast()
 
   const loadSessions = useCallback(async () => {
     try {
@@ -938,9 +764,14 @@ export default function AgentPage() {
     }
   }
 
-  const handleDelete = async (session) => {
-    if (!window.confirm(`Delete "${session.name}"? This cannot be undone.`)) return
+  const askToDelete = (session) => setConfirming({
+    title: `Delete “${session.name}”?`,
+    body: 'This removes the session, its trades and its history. It cannot be undone.',
+    action: 'Delete session',
+    onConfirm: () => handleDelete(session),
+  })
 
+  const handleDelete = async (session) => {
     const nextActionId = `${session.id}:delete`
     setActionId(nextActionId)
 
@@ -958,9 +789,7 @@ export default function AgentPage() {
 
   if (loading) {
     return (
-      <div className="flex justify-center py-20">
-        <LoadingSpinner size="lg" />
-      </div>
+      <PageSkeleton />
     )
   }
 
@@ -976,32 +805,15 @@ export default function AgentPage() {
 
   return (
     <div className="space-y-6">
-      <div className="card overflow-hidden p-0">
-        <div className="flex flex-col gap-6 bg-[radial-gradient(circle_at_top_left,_rgba(59,130,246,0.18),_transparent_35%),linear-gradient(135deg,_rgba(15,23,42,0.96),_rgba(15,23,42,0.82))] px-6 py-6 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-2xl">
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-accent-blue/20 bg-accent-blue/10 px-3 py-1 text-xs font-medium uppercase tracking-wider text-accent-blue">
-              <Bot className="h-3.5 w-3.5" />
-              Agent Dashboard
-            </div>
-            <h1 className="text-3xl font-semibold text-white">Run paper-trading agents from one control room.</h1>
-            <p className="mt-3 text-sm leading-6 text-gray-300">
-              Create multi-asset sessions, trigger manual cycles, review equity curves, and close trades at market without leaving the main workspace.
-            </p>
-          </div>
+      <PageHeader
+        eyebrow="Agent desk" icon={Bot} title="One control room," accent="many agents"
+        description="Create paper-trading sessions, run them by hand, and follow every decision they make. No real money is used."
+      >
+        <button type="button" onClick={loadSessions} className="btn-ghost"><RefreshCw className="h-4 w-4" /> Refresh</button>
+        <button type="button" onClick={() => setShowCreateModal(true)} className="btn-primary"><Plus className="h-4 w-4" /> New Session</button>
+      </PageHeader>
 
-          <div className="flex flex-wrap gap-3">
-            <button onClick={loadSessions} className="btn-ghost">
-              <RefreshCw className="h-4 w-4" />
-              Refresh
-            </button>
-            <button onClick={() => setShowCreateModal(true)} className="btn-primary">
-              <Plus className="h-4 w-4" />
-              New Session
-            </button>
-          </div>
-        </div>
-
-        <div className="grid gap-4 border-t border-surface-border px-6 py-5 md:grid-cols-2 xl:grid-cols-4">
+        <Stagger className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <MetricCard
             label="Running Sessions"
             value={overview.running}
@@ -1010,7 +822,7 @@ export default function AgentPage() {
           />
           <MetricCard
             label="Paper Capital"
-            value={formatMoney(overview.totalCapital)}
+            value={overview.totalCapital} format={formatMoney}
             subtext="Combined current capital across all sessions"
             icon={DollarSign}
           />
@@ -1026,30 +838,37 @@ export default function AgentPage() {
             subtext="Create multiple strategies and compare them side by side"
             icon={TrendingUp}
           />
-        </div>
-      </div>
+        </Stagger>
 
       {sessions.length === 0 ? (
         <EmptyState
           title="No agent sessions yet"
-          body="Create your first AI agent session to start paper trading with the backend execution engine that has already been wired up."
+          body="Create a session, choose its assets and how much it may risk, then run a cycle to see what it decides and why."
           actionLabel="Create Session"
           onAction={() => setShowCreateModal(true)}
         />
       ) : (
         <div className="space-y-4">
+          <AnimatePresence initial={false} mode="popLayout">
           {sessions.map((session) => (
+            <motion.div
+              key={session.id} layout transition={SPRING}
+              initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -40, transition: { duration: 0.2 } }}
+            >
             <SessionCard
-              key={session.id}
               session={session}
               onOpen={setSelectedSessionId}
-              onDelete={handleDelete}
+              onDelete={askToDelete}
               onChangeStatus={handleChangeStatus}
               actionId={actionId}
             />
+            </motion.div>
           ))}
+          </AnimatePresence>
         </div>
       )}
+
+      <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
 
       <CreateSessionModal
         open={showCreateModal}

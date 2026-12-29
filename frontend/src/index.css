@@ -153,6 +153,16 @@
 
   .loader-bar { transform-origin: bottom; animation: loader-bar 0.9s ease-in-out infinite alternate; }
 
+  /* A green line that sweeps down a panel while the agent works */
+  .scan-line {
+    position: absolute; inset-inline: 0; top: 0; height: 40%;
+    background: linear-gradient(to bottom, transparent, rgba(16, 185, 129, 0.16));
+    border-bottom: 1px solid var(--ember);
+    animation: scan 1.6s ease-in-out infinite;
+    pointer-events: none;
+  }
+  .float { animation: float 3.2s ease-in-out infinite alternate; }
+
   /* Small panel inside a card */
   .panel { @apply border border-surface-border bg-surface-deep/40 transition-colors duration-200; }
   .panel-hover { @apply panel hover:border-surface-ring hover:bg-surface-hover/50; }
@@ -402,6 +412,8 @@
 .text-accent-red { color: var(--bear) !important; }
 
 @keyframes loader-bar { from { transform: scaleY(0.25); opacity: 0.45; } to { transform: scaleY(1); opacity: 1; } }
+@keyframes scan { from { transform: translateY(-100%); } to { transform: translateY(260%); } }
+@keyframes float { from { transform: translateY(3px); } to { transform: translateY(-6px); } }
 @keyframes ambient { from { opacity: 0.65; } to { opacity: 1; } }
 @keyframes skeleton { from { background-position: 180% 0; } to { background-position: -40% 0; } }
 
