@@ -59,3 +59,29 @@ def test_failed_quotes_are_never_stored():
     assert not market.quote_is_valid({"price": 0.0, "source": "error"})
     assert not market.quote_is_valid(None)
     assert market.quote_is_valid({"price": 12.5, "source": "yfinance"})
+
+
+@pytest.mark.parametrize("quote", [
+    lambda: market._yfinance_generic_quote("TSLA", "TSLA"),
+    market._yfinance_gold_quote,
+])
+@pytest.mark.parametrize("closes, expected", [
+    ([100.0, 110.0], 10.0),
+    ([100.0, float("nan"), 110.0], 10.0),   # an empty day is skipped
+    ([110.0], None),                        # nothing to compare with: unknown, not zero
+])
+def test_change_is_unknown_without_a_previous_close(monkeypatch, quote, closes, expected):
+    class Ticker:
+        fast_info = type("Info", (), {"last_price": 110.0})()
+
+        def __init__(self, _):
+            pass
+
+        def history(self, **_):
+            return pd.DataFrame({name: closes for name in ("Close", "High", "Low", "Volume")})
+
+    monkeypatch.setattr(market.yf, "Ticker", Ticker)
+    result = quote()
+    assert result["price"] == 110.0
+    assert result["change_24h_pct"] == expected
+    assert result["change_24h"] == expected

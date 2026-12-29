@@ -159,7 +159,7 @@ async def fetch_coingecko_live_quote(asset: str, coingecko_id: str) -> Dict:
         "asset": asset,
         "price": data["usd"],
         "price_usd": data["usd"],
-        "change_24h_pct": data.get("usd_24h_change", 0),
+        "change_24h_pct": data.get("usd_24h_change"),
         "volume_24h": data.get("usd_24h_vol", 0),
         "market_cap": data.get("usd_market_cap", 0),
         "source": "coingecko",
@@ -269,8 +269,8 @@ async def fetch_gold_live_quote() -> Dict:
                 "asset": "GOLD",
                 "price": data["price"],
                 "price_usd": data["price"],
-                "change_24h": data.get("ch", 0),
-                "change_24h_pct": data.get("chp", 0),
+                "change_24h": data.get("ch"),
+                "change_24h_pct": data.get("chp"),
                 "high_24h": data.get("high_price"),
                 "low_24h": data.get("low_price"),
                 "source": "goldapi",
@@ -293,23 +293,30 @@ async def fetch_gold_live_quote() -> Dict:
     return await loop.run_in_executor(None, _yfinance_gold_quote)
 
 
+def _change_since_last_close(price: float, closes: pd.Series, digits: int) -> Dict:
+    """Change since the previous day's close. None when that close is missing, never a made-up zero."""
+    previous = float(closes.iloc[-2]) if len(closes) >= 2 else None
+    if not previous:
+        return {"change_24h": None, "change_24h_pct": None}
+    return {
+        "change_24h": round(price - previous, digits),
+        "change_24h_pct": round((price - previous) / previous * 100, 4),
+    }
+
+
 def _yfinance_gold_quote() -> Dict:
     try:
         tkr = yf.Ticker("GC=F")
         info = tkr.fast_info
-        hist = tkr.history(period="2d", interval="1d")
+        hist = tkr.history(period="5d", interval="1d").dropna(subset=["Close"])
 
         price = info.last_price if hasattr(info, "last_price") else float(hist["Close"].iloc[-1])
-        prev_close = float(hist["Close"].iloc[-2]) if len(hist) >= 2 else price
-        change = price - prev_close
-        change_pct = (change / prev_close) * 100 if prev_close else 0
 
         return {
             "asset": "GOLD",
             "price": round(price, 2),
             "price_usd": round(price, 2),
-            "change_24h": round(change, 2),
-            "change_24h_pct": round(change_pct, 4),
+            **_change_since_last_close(price, hist["Close"], 2),
             "high_24h": float(hist["High"].iloc[-1]) if not hist.empty else None,
             "low_24h": float(hist["Low"].iloc[-1]) if not hist.empty else None,
             "volume_24h": float(hist["Volume"].iloc[-1]) if not hist.empty else None,
@@ -362,18 +369,14 @@ async def get_live_quote(asset: str) -> Dict:
 def _yfinance_generic_quote(symbol: str, ticker: str) -> Dict:
     try:
         tkr = yf.Ticker(ticker)
-        hist = tkr.history(period="2d", interval="1d")
+        hist = tkr.history(period="5d", interval="1d").dropna(subset=["Close"])
         info = tkr.fast_info
         price = float(info.last_price) if hasattr(info, "last_price") and info.last_price else float(hist["Close"].iloc[-1])
-        prev  = float(hist["Close"].iloc[-2]) if len(hist) >= 2 else price
-        change = price - prev
-        change_pct = (change / prev * 100) if prev else 0
         return {
             "asset": symbol,
             "price": round(price, 4),
             "price_usd": round(price, 4),
-            "change_24h": round(change, 4),
-            "change_24h_pct": round(change_pct, 4),
+            **_change_since_last_close(price, hist["Close"], 4),
             "high_24h": float(hist["High"].iloc[-1]) if not hist.empty else None,
             "low_24h":  float(hist["Low"].iloc[-1])  if not hist.empty else None,
             "volume_24h": float(hist["Volume"].iloc[-1]) if not hist.empty else None,
