@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from app.services.macro_service import (
     get_macro_snapshot, get_macro_history, fetch_fear_greed, FRED_SERIES
 )
+from app.services.warm_service import keep_macro_warm
 from app.core.dependencies import get_current_active_user
 from app.models.user import User
 from app.config import settings
